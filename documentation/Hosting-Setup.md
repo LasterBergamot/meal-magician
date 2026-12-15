@@ -317,7 +317,8 @@ the rules of the CI gate: only problems rated high or critical that have a fix.
   assigned to the repo owner. GitHub sends the e-mail (**Settings → Notifications** on your GitHub
   account must allow it). The issue says whether a release is enough (**Actions → Release → Run
   workflow**) or whether a Dependabot pull request has to be merged first. While the issue is open, the
-  next check adds a comment to it.
+  next check adds a comment to it. If the trial image cannot be built, you still get the issue; it then
+  asks you to run the check again.
 
 The check never releases anything, and it does not wake the app or the database. The issue and the log
 hold numbers only, because the repo is public; the details are in the **Security** tab.

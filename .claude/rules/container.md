@@ -52,7 +52,7 @@ paths:
   `scripts/image_check.sh` opens, comments on or closes one issue (`ImageCheckScriptTest`). Issue and log
   are public: numbers only, never a package, a CVE or the project id; details go to code scanning,
   category `live-image`. It signs in as `mm-deployer`, so it runs from `main` only and must never deploy.
-  It sends the app no request (D11). No keep-alive trick against GitHub's 60-day switch-off: GitHub
+  It sends the app no request (D11). The trial build of `main` may fail without losing the report. No keep-alive trick against GitHub's 60-day switch-off: GitHub
   blocked the best-known project for that over its terms.
 - **Cloud Run + Neon (D11):** min 0 / max 1 instances, request-based billing; nothing in the app
   or CI may ping the app or the database periodically. Secrets in Secret Manager, config in

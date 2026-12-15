@@ -100,13 +100,18 @@ jobs:
         id: found
         run: echo "count=$(bash scripts/image_check.sh count live.json)" >>"$GITHUB_OUTPUT"
 
-      # What a release would ship today. Tells the owner whether a release is enough.
+      # What a release would ship today. Tells the owner whether a release is enough. Only an extra:
+      # when it fails (a download that breaks off, for example), the owner must still get the report.
       - name: Build a trial image from main with today's updates
+        id: trial
         if: steps.found.outputs.count != '0'
-        run: docker build --quiet --tag trial-app .
+        continue-on-error: true
+        run: docker build --progress plain --tag trial-app .
 
       - name: Scan the trial image
-        if: steps.found.outputs.count != '0'
+        id: trial_scan
+        if: steps.trial.outcome == 'success'
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: trial-app
@@ -141,7 +146,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           LIVE_REPORT: live.json
-          FRESH_REPORT: fresh.json
+          # Empty when there is no trial image to compare with; the report then says so.
+          FRESH_REPORT: ${{ steps.trial_scan.outcome == 'success' && 'fresh.json' || '' }}
           VERSION: ${{ steps.live.outputs.version }}
           IS_LIVE: ${{ steps.live.outputs.is_live }}
           OWNER: ${{ github.repository_owner }}
