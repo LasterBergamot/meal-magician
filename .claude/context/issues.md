@@ -36,13 +36,14 @@ The skill holds the procedure; this file holds the project's values.
 - `M1 – Core planner`: Phases 1–5 → v1.0.0.
 - `M2 – Hardening`: Phase 6.
 - `M3 – Assistant`: Phase 7 (AI).
+- `M4 – Recipes`: Phase 8 (recipe files from Google Drive).
 - `Mx – Parked`: later ideas, deliberately not planned now.
 
 ## Parent epics
 
 One epic per PLAN.md phase, mirrored in PLAN.md §3: #1 Phase 0 Foundation, #2 Households,
 #3 Meal library, #4 Weekly plan, #5 Reuse and occasions, #6 Feedback/sharing/PWA (v1.0.0),
-#7 Hardening, #8 AI assistant. Each phase's sub-issues are filed when the phase starts.
+#7 Hardening, #8 AI assistant, #196 Recipes from Google Drive. Each phase's sub-issues are filed when the phase starts.
 
 ## Board
 
