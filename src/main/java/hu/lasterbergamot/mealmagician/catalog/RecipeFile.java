@@ -19,8 +19,8 @@ import java.util.regex.Pattern;
 public record RecipeFile(String fileId, String name, String mimeType) {
 
   /**
-   * The start of every link to a Drive file. The one place the format lives: the form was confirmed
-   * in #197, so a change is a one-line edit here.
+   * The start of every link to a Drive file. The one place the format lives, so if the trial in
+   * #197 shows that another form works better, the change is a one-line edit here.
    */
   public static final String LINK_BASE = "https://drive.google.com/open?id=";
 

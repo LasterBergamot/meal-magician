@@ -53,7 +53,7 @@ public class MealRecipe {
   }
 
   /**
-   * Changes the copied name, for the periodic refresh from Drive.
+   * Changes the copied name after the file was renamed in Drive.
    *
    * @param newName the already cleaned name
    */
