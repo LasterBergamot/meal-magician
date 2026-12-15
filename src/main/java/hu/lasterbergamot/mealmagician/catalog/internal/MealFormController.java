@@ -7,14 +7,12 @@ import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.CurrentHousehold;
 import hu.lasterbergamot.mealmagician.identity.SignedInUser;
 import hu.lasterbergamot.mealmagician.shared.web.Htmx;
-import hu.lasterbergamot.mealmagician.shared.web.RecipesSwitchSource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -55,12 +53,9 @@ class MealFormController {
 
   private final MealService meals;
   private final RecipeResolver resolver;
-  private final ObjectProvider<RecipesSwitchSource> recipesSwitch;
+  private final RecipesSwitch recipesSwitch;
 
-  MealFormController(
-      MealService meals,
-      RecipeResolver resolver,
-      ObjectProvider<RecipesSwitchSource> recipesSwitch) {
+  MealFormController(MealService meals, RecipeResolver resolver, RecipesSwitch recipesSwitch) {
     this.meals = meals;
     this.resolver = resolver;
     this.recipesSwitch = recipesSwitch;
@@ -90,7 +85,7 @@ class MealFormController {
       HttpServletResponse response,
       Model model) {
     MealForm form = MealForm.blank();
-    if (recipe != null && recipesOn()) {
+    if (recipe != null && recipesSwitch.on()) {
       try {
         form =
             MealForm.forRecipe(
@@ -215,7 +210,9 @@ class MealFormController {
       HttpServletResponse response,
       Model model) {
     List<RecipeFile> current =
-        recipesOn() ? meals.find(user.userId(), household.id(), mealId).recipes() : List.of();
+        recipesSwitch.on()
+            ? meals.find(user.userId(), household.id(), mealId).recipes()
+            : List.of();
     MealForm form =
         new MealForm(
             mealId,
@@ -241,18 +238,13 @@ class MealFormController {
     return Htmx.view(request, response, FRAGMENT, PAGE);
   }
 
-  private boolean recipesOn() {
-    RecipesSwitchSource source = recipesSwitch.getIfAvailable();
-    return source != null && source.enabled();
-  }
-
   /**
    * The recipe files as the form posted them, before Drive is asked: a file the meal already
    * carries keeps its name, any other id gets no name yet (it is drawn as an "unknown file" if the
    * save is refused before the id can be resolved). {@code null} while the recipes feature is off.
    */
   private List<RecipeFile> pending(HttpServletRequest request, List<RecipeFile> current) {
-    if (!recipesOn()) {
+    if (!recipesSwitch.on()) {
       return null;
     }
     return new LinkedHashSet<>(MealForm.namesOf(request.getParameterValues(RECIPES)))

@@ -6,10 +6,8 @@ import hu.lasterbergamot.mealmagician.catalog.MealView;
 import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.CurrentHousehold;
 import hu.lasterbergamot.mealmagician.identity.SignedInUser;
-import hu.lasterbergamot.mealmagician.shared.web.RecipesSwitchSource;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -42,12 +40,9 @@ class MealRecipesController {
 
   private final MealService meals;
   private final RecipeResolver resolver;
-  private final ObjectProvider<RecipesSwitchSource> recipesSwitch;
+  private final RecipesSwitch recipesSwitch;
 
-  MealRecipesController(
-      MealService meals,
-      RecipeResolver resolver,
-      ObjectProvider<RecipesSwitchSource> recipesSwitch) {
+  MealRecipesController(MealService meals, RecipeResolver resolver, RecipesSwitch recipesSwitch) {
     this.meals = meals;
     this.resolver = resolver;
     this.recipesSwitch = recipesSwitch;
@@ -124,8 +119,7 @@ class MealRecipesController {
   }
 
   private void requireOn() {
-    RecipesSwitchSource source = recipesSwitch.getIfAvailable();
-    if (source == null || !source.enabled()) {
+    if (!recipesSwitch.on()) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
   }

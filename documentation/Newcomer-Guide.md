@@ -44,7 +44,8 @@ allowlisted emails get in; households are shared through email-bound invite link
 - **Combobox:** a text field with a list under it that narrows as you type, here the ingredient picker
   on the meal form (`ui/_combobox`). You pick a suggestion or type a new name and tap the "Add" row;
   what you picked becomes a removable chip. It is built on the WAI-ARIA combobox pattern, so it works
-  with a keyboard and a screen reader.
+  with a keyboard and a screen reader. The recipe picker on the same form is a strict one: only a
+  listed file can be chosen, and the chip shows the file's name while the form posts its Drive id.
 - **Slot:** one planned meal on a date for a slot type (breakfast, lunch, …).
 - **Template:** a saved day or week of the plan (`plan_template`), applied with merge or replace.
 - **Merge / replace:** the two ways to copy or apply a day or week onto a target that already has

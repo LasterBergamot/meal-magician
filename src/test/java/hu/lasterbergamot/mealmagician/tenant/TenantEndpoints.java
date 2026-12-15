@@ -221,5 +221,13 @@ public final class TenantEndpoints {
               "/assistant/occasions/{occasionId}/ideas",
               w -> Map.of("occasionId", w.homeOccasionId())),
           // the recipe picker's list (#199): every member may search the household's recipe folder
-          TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE));
+          TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE),
+          // recipe files on a meal (#203): the meal must be the home household's
+          TenantEndpoint.forMembers(
+              POST, "/meals/{mealId}/recipes", w -> Map.of("mealId", w.homeMealId())),
+          TenantEndpoint.forMembers(
+              POST,
+              "/meals/{mealId}/recipes/{fileId}/remove",
+              w -> Map.of("mealId", w.homeMealId(), "fileId", "some-file-id-0001")),
+          TenantEndpoint.forMembers(GET, "/recipes/check", w -> NONE));
 }
