@@ -22,6 +22,8 @@ import hu.lasterbergamot.mealmagician.shared.i18n.Messages;
  *     is none or it is not recognised
  * @param assistant whether the assistant is switched on, which decides whether its navigation
  *     destination is drawn ({@link NavDestination#visible(boolean)})
+ * @param recipes whether the recipes module (Google Drive recipe files, D34) is switched on, so a
+ *     page draws its recipe features only then
  */
 public record ViewContext(
     Messages messages,
@@ -31,7 +33,8 @@ public record ViewContext(
     ShellUser user,
     NavDestination active,
     Theme theme,
-    boolean assistant) {
+    boolean assistant,
+    boolean recipes) {
 
   /**
    * Translates a key; shorthand for {@code messages().t(...)} so templates read {@code

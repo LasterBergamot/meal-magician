@@ -1,0 +1,8 @@
+# The made-up Google Drive (#199): the real recipes code with a fake Drive, for tests, browser tests
+# and a local look at the recipe screens. Never for production (ProductionConfigGuard refuses it).
+# Connect fakefolder-alpha or fakefolder-bravo (the owner is whoever connects); see FakeDriveGateway
+# for the other folders (not shared, not yours, unreachable).
+mm:
+  recipes:
+    enabled: true
+    account: fake-runtime@fake.invalid

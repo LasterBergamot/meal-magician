@@ -66,7 +66,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles({"dev", "fake-ai"})
+@ActiveProfiles({"dev", "fake-ai", "fake-drive"})
 @Transactional
 class TenantIsolationTests {
 

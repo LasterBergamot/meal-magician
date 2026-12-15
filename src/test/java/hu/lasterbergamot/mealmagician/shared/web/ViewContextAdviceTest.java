@@ -31,7 +31,7 @@ class ViewContextAdviceTest {
 
   @Test
   void anAnonymousRequestGetsNoShellDataAndNoHighlight() {
-    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent());
+    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent(), absent());
 
     ViewContext ctx = advice.viewContext(new MockHttpServletRequest("GET", "/login"));
 
@@ -55,6 +55,7 @@ class ViewContextAdviceTest {
             present((CsrfMetaSource) request -> csrf),
             present((HouseholdNavSource) request -> household),
             present((ShellUserSource) request -> shellUser),
+            absent(),
             absent());
 
     ViewContext ctx = advice.viewContext(new MockHttpServletRequest("GET", "/households"));
@@ -67,7 +68,7 @@ class ViewContextAdviceTest {
 
   @Test
   void theThemeComesFromTheThemeCookie() {
-    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent());
+    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent(), absent());
     var request = new MockHttpServletRequest("GET", "/");
     request.setCookies(new Cookie("other", "x"), new Cookie(Theme.COOKIE_NAME, "dark"));
 
@@ -76,7 +77,7 @@ class ViewContextAdviceTest {
 
   @Test
   void anUnknownThemeCookieMeansSystem() {
-    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent());
+    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent(), absent());
     var request = new MockHttpServletRequest("GET", "/");
     request.setCookies(new Cookie(Theme.COOKIE_NAME, "purple"));
 
@@ -85,7 +86,7 @@ class ViewContextAdviceTest {
 
   @Test
   void requestsWithOtherCookiesOnlyGetTheDefaultTheme() {
-    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent());
+    var advice = new ViewContextAdvice(messages, absent(), absent(), absent(), absent(), absent());
     var request = new MockHttpServletRequest("GET", "/");
     request.setCookies(new Cookie("mm_lang", "en"));
 
@@ -96,15 +97,51 @@ class ViewContextAdviceTest {
   void theAssistantFlagFollowsTheSwitchSourceAndIsOffWithoutOne() {
     var on =
         new ViewContextAdvice(
-            messages, absent(), absent(), absent(), present((AssistantSwitchSource) () -> true));
+            messages,
+            absent(),
+            absent(),
+            absent(),
+            present((AssistantSwitchSource) () -> true),
+            absent());
     var off =
         new ViewContextAdvice(
-            messages, absent(), absent(), absent(), present((AssistantSwitchSource) () -> false));
-    var missing = new ViewContextAdvice(messages, absent(), absent(), absent(), absent());
+            messages,
+            absent(),
+            absent(),
+            absent(),
+            present((AssistantSwitchSource) () -> false),
+            absent());
+    var missing = new ViewContextAdvice(messages, absent(), absent(), absent(), absent(), absent());
 
     assertThat(on.viewContext(new MockHttpServletRequest("GET", "/plan")).assistant()).isTrue();
     assertThat(off.viewContext(new MockHttpServletRequest("GET", "/plan")).assistant()).isFalse();
     assertThat(missing.viewContext(new MockHttpServletRequest("GET", "/plan")).assistant())
+        .isFalse();
+  }
+
+  @Test
+  void theRecipesFlagFollowsTheSwitchSourceAndIsOffWithoutOne() {
+    var on =
+        new ViewContextAdvice(
+            messages,
+            absent(),
+            absent(),
+            absent(),
+            absent(),
+            present((RecipesSwitchSource) () -> true));
+    var off =
+        new ViewContextAdvice(
+            messages,
+            absent(),
+            absent(),
+            absent(),
+            absent(),
+            present((RecipesSwitchSource) () -> false));
+    var missing = new ViewContextAdvice(messages, absent(), absent(), absent(), absent(), absent());
+
+    assertThat(on.viewContext(new MockHttpServletRequest("GET", "/meals")).recipes()).isTrue();
+    assertThat(off.viewContext(new MockHttpServletRequest("GET", "/meals")).recipes()).isFalse();
+    assertThat(missing.viewContext(new MockHttpServletRequest("GET", "/meals")).recipes())
         .isFalse();
   }
 }
