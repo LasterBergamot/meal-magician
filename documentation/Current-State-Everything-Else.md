@@ -110,6 +110,12 @@ What exists in `main` today:
     `scripts/install-tailwind.sh`, all three jobs) are cached with `actions/cache`. The Gradle
     cache mount inside the Dockerfile is not exported by the layer cache, so a changed source file
     still re-downloads the dependencies in the image build.
+  - **Ubuntu's security updates** are installed in the runtime stage of the Dockerfile. The base image
+    is pinned by digest and can be weeks behind, so a vulnerability fixed in Ubuntu used to turn the
+    Trivy gate red on every PR until a newer base image came out. CI passes today's date as the
+    build argument `OS_UPDATES_DAY`, which makes BuildKit redo the step once a day instead of
+    reusing old packages from the layer cache. The trade-off: two builds of the same commit on
+    different days can hold different Ubuntu patches.
   - **Docs-only PRs skip the E2E work (#37).** The **E2E** job still starts and reports, so the
     required check is never pending or skipped (branch protection is unchanged). Its first step,
     `scripts/e2e_needed.sh`, compares the PR with its base; when every changed file is Markdown
