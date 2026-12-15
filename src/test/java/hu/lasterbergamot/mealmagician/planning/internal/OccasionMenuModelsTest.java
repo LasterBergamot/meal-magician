@@ -32,7 +32,8 @@ class OccasionMenuModelsTest {
   @Test
   void anEmptyMenuCannotBeSavedButOneWithAMealCan() {
     assertThat(page(List.of()).canSave()).isFalse();
-    assertThat(page(List.of(new MenuLine(1, 2, "Bejgli", false, 0, 1))).canSave()).isTrue();
+    assertThat(page(List.of(new MenuLine(1, 2, "Bejgli", false, 0, 1, List.of()))).canSave())
+        .isTrue();
   }
 
   @Test

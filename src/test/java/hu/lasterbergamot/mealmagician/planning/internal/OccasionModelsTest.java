@@ -133,9 +133,9 @@ class OccasionModelsTest {
 
   @Test
   void aMenuLineKnowsWhichMovesAreOpenAtEachPlace() {
-    MenuLine first = new MenuLine(10, 4, "Lencse", false, 0, 3);
-    MenuLine middle = new MenuLine(11, 5, "Pasta", true, 1, 3);
-    MenuLine last = new MenuLine(12, 6, "Tea", false, 2, 3);
+    MenuLine first = new MenuLine(10, 4, "Lencse", false, 0, 3, List.of());
+    MenuLine middle = new MenuLine(11, 5, "Pasta", true, 1, 3, List.of());
+    MenuLine last = new MenuLine(12, 6, "Tea", false, 2, 3, List.of());
 
     assertThat(first.canMoveUp()).isFalse();
     assertThat(first.canMoveDown()).isTrue();

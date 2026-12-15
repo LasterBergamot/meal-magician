@@ -86,7 +86,8 @@ does a meal of another household. Every member may use the library, so no route 
 behaviour is in [[Current State: Backend]].
 
 - **Routes:** `GET /meals` is the list, with `q` (part of a name), `tag`, `archived=true` and
-  `sort` (`recent`, the default, or `name`). `GET /meals/{id}` is one meal. `GET /meals/new` and
+  `sort` (`recent`, the default, or `name`), and `recipe=none` (only meals without a recipe file;
+  the "No recipe" chip). `GET /meals/{id}` is one meal. `GET /meals/new` and
   `POST /meals` create a meal; `GET /meals/{id}/edit` and `POST /meals/{id}` edit it.
   `POST /meals/quick` is the quick add (name only). `POST /meals/{id}/archive` and
   `POST /meals/{id}/restore` take a meal out of the list and put it back.
@@ -117,7 +118,15 @@ behaviour is in [[Current State: Backend]].
   info alert with a Restore button.
 - **Recipe links** are shown on the meal's page only. They open in a new tab with
   `rel="noopener noreferrer"`, so the other site cannot reach back into this tab. The list card
-  shows no recipe link, because a link inside the card's stretched link is not allowed.
+  shows no recipe link, because a link inside the card's stretched link is not allowed; it shows a
+  neutral "Recipe" badge with the book icon instead (#200).
+- **Recipe icon (#200):** a planned meal (week, `plan/_meal_item.jte`) and an occasion menu line
+  (`occasion/_menu.jte`) show a 44 px book icon beside the meal's own link (`meal/_recipe_link.jte`),
+  never inside it. One file opens `RecipeFile.href()` in a new tab (`rel="noopener noreferrer"`);
+  several open `/meals/{id}#recipes`; none draws nothing. The accessible name carries the meal's
+  name (`meal.recipes.open` / `meal.recipes.openSeveral`). The printed week and the public share
+  page draw no icon and no link (D28). `PlannedMeal` and `MenuLine` carry the files as their last
+  component.
 - **Ingredients (#156):** the form has an ingredient picker (`ui/_combobox`, below) under the tags.
   `GET /meals/ingredients?q=` (`IngredientOptionsController`, a member-only route registered in
   `TenantEndpoints`) answers with the rows of the list only (`meal/_ingredient_options.jte`): the
@@ -196,8 +205,8 @@ is in [[Current State: Backend]].
   (`historyCacheSize: 0`), so without it a Back after an htmx swap that pushed the URL refetched
   the page with `HX-Request` and swapped only a fragment into `<body>`. Now a history miss reloads
   the whole page. This also fixes Back on `/meals`, which had the same fault.
-- **Content:** a slot with meals shows each meal's name, an "Archived" badge for an archived meal
-  (the plan keeps it) and the slot's note; every slot that is drawn, empty or not, ends with an add control. The names come from one `MealService.search` of the whole library (archived included), not one
+- **Content:** a slot with meals shows each meal's name, a book icon when it has recipe files
+  (#200), an "Archived" badge for an archived meal (the plan keeps it) and the slot's note; every slot that is drawn, empty or not, ends with an add control. The names come from one `MealService.search` of the whole library (archived included), not one
   lookup per slot.
 - **Templates:** `week.jte` (the page) and `_week.jte` (the swap region), `_week_stepper.jte`,
   `_strip.jte`, `_day.jte` and `_slot_row.jte` (the phone), `_grid.jte` and `_cell.jte` (the
@@ -368,7 +377,7 @@ the household, so another household's occasion, menu item or template is a 404 o
   the banner goes into `#occasion-conflict` (`HX-Retarget`), and `app.js` closes the open dialog
   after that swap. Without htmx the detail page is drawn again with the banner.
 - **Menu (#113):** `OccasionMenuController` holds the menu routes. Each meal is linked and has an
-  Archived badge when archived. "Add a meal" (`#occasion-add-meal`) opens the page-level
+  Archived badge when archived, and a book icon after its name when it has recipe files (#200). "Add a meal" (`#occasion-add-meal`) opens the page-level
   `occasion-pick-sheet`, a `ui/_sheet` at the end of `detail.jte`, outside every section, through
   the Alpine `sheetOpener` (the link also works without JavaScript, as the page `occasion/pick`).
   The sheet is a copy of the plan's: library meals with recently planned ones first, a search that

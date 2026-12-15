@@ -49,11 +49,16 @@ class MealsPageFactory {
    *     not a member of the household
    */
   MealsPage page(long userId, long householdId, MealFilter filter, String quickName) {
-    List<MealView> found =
+    List<MealView> searched =
         meals.search(
             userId,
             householdId,
             new MealSearch(filter.q(), filter.tag(), filter.ingredient(), filter.archived()));
+    // The "no recipe" switch is not a search field, so it is applied to the found meals here.
+    List<MealView> found =
+        filter.noRecipe()
+            ? searched.stream().filter(meal -> meal.recipes().isEmpty()).toList()
+            : searched;
     List<MealView> ordered =
         MealFilter.NAME.equals(filter.sort()) ? found : recentFirst(userId, householdId, found);
     return new MealsPage(
