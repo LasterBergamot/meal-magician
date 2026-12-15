@@ -1,6 +1,6 @@
 # Plan: Meal Magician v1 — household meal planner
 
-Status: **Phases 0–5 done; v1.0.0 released 2026-11-03. Phase 6 (hardening) is next, in the order set in §3 (the AI assistant, then the backups, the repo audit and the rest; backups moved behind the assistant on 2026-11-04). R9, the owner's walk-through (#57), is still open.** · Phase 0 done (owner checks #16, #18 closed 2026-11-02) · Started: 2026-10-31 · Owner: @LasterBergamot
+Status: **Phases 0–5 done; v1.0.0 released 2026-11-03. Phase 6 (hardening) is next, in the order set in §3 (the AI assistant, then the backups, the repo audit and the rest; backups moved behind the assistant on 2026-11-04). Phase 8 (recipes from Google Drive, epic #196) runs now, before the backups (owner, 2026-12-15). R9, the owner's walk-through (#57), is still open.** · Phase 0 done (owner checks #16, #18 closed 2026-11-02) · Started: 2026-10-31 · Owner: @LasterBergamot
 
 This file is the working plan for building Meal Magician from an empty repo to a v1 that the
 household uses every day, plus the later AI assistant. Pick it up at any point: every phase lists
@@ -74,8 +74,9 @@ after a server.
 | D29 | **Print and release (planned 2026-11-03).** Print is a dedicated light-theme page (`/plan/print?week=`, with slot notes, members only) built from the same fragment as the share page, not a print stylesheet bolted onto the shell. Lighthouse on a phone, the PWA installed on a real phone and the share-link walk-through are owner-only (#134). **v1.0.0** is cut by a manual `release.yml` run (`version=1.0.0`) once #134 passes, because the last Phase 5 PR is docs-only and does not release itself; the coordinator needs the owner's OK to trigger it. | Decided (2026-11-03; #131, #134) |
 | D30 | **Lunch is the main slot (2026-11-03).** The week page shows **Lunch** every day by default. Breakfast, dinner and snack are optional: they show when they hold a meal, and otherwise sit behind an "Other meals" disclosure on the day card (phone) or a "Show all meals" checkbox (desktop table). The backend still has all four `SlotType`s, so copying, templates, occasions and ratings are unchanged. The print and share pages list only slot types that hold a meal. | Decided (owner chose design A 2026-11-03; #127) |
 | D31 | **Ingredients (planned 2026-11-03, owner interview).** Each household has its own list of ingredients, **names only** (no amounts, no categories), linked many-to-many to meals the way tags are (`ingredient`, `meal_ingredient`, Flyway V12). Names are trimmed, at most 60 characters, at most 30 per meal; the key folds case **and accents**, so "tojas" finds and equals "tojás". A name that is not in the list is created by typing it. A global read-only table `ingredient_seed` holds about 150 common Hungarian names (the only table without `household_id`); picking one copies it into the household on first use. The picker is a new searchable combobox (a dropdown with a search bar); tags stay a text field. Creating a tag or ingredient is race-safe (a `REQUIRES_NEW` writer that re-reads after a conflict), which also fixes the old tag race. A shopping list and amounts stay parked. | Decided (owner, 2026-11-03; #155, #156) |
-| D32 | **Assistant rules (planned 2026-11-03, owner interview).** *Provider:* Gemini on Vertex AI through Spring AI's Google GenAI starter, using the runtime service account, so there is no API key (the owner wants a dedicated client, not a personal subscription; Spring AI's Anthropic module cannot use Vertex). *Scope:* library meals first, plus up to 5 "ideas" per draft that become library meals only when a person adds them; never planned by themselves. *Surfaces:* week draft, one slot, a chat page limited to food and the plan (a prompt file, widenable later), occasion menus. *Data:* meal names, tags, ingredients, dates, slot types and ratings with comments, members as "member N"; no dietary rules or allergies stored *(Amended 2026-11-04: the UI no longer says so; was "the UI says so")*. *Language:* the member's. *Memory:* the chat lives in the session only. *Seasons:* the model decides from the date and "Hungary". *Cap:* $5 a month per household in the app. *(Amended 2026-11-04, owner: $10 a month per household, set with `mm.ai.monthly-cap-usd` and the `AI_MONTHLY_CAP_USD` variable; was $5.)* *Index:* custom `meal_embedding` table, synced lazily per request by content hash (no events, no scheduler). *Off by default* (`mm.ai.enabled`). The model id, EU region and embedding size are fixed by #157's spike. *(Amended 2026-11-04, #157 spike: the chat model that answered is `gemini-3.5-flash` in the `eu` multi-region (`europe-west3` also answered for chat); the embedding model is `gemini-embedding-001` in `europe-west3` at 768 dimensions, because it is not offered in `eu`, so the config has its own embedding location. Prices per million tokens, not global: `gemini-3.5-flash` $1.65 in and $9.90 out. `gemini-2.5-flash` is retired. Google's terms: it does not train on customer data without permission, but it may log prompts for abuse monitoring, which the privacy note must say. The final chat model is D33.)* | Decided (owner, 2026-11-03; #157 to #162) |
+| D32 | **Assistant rules (planned 2026-11-03, owner interview).** *Provider:* Gemini on Vertex AI through Spring AI's Google GenAI starter, using the runtime service account, so there is no API key (the owner wants a dedicated client, not a personal subscription; Spring AI's Anthropic module cannot use Vertex). *Scope:* library meals first, plus up to 5 "ideas" per draft that become library meals only when a person adds them; never planned by themselves. *Surfaces:* week draft, one slot, a chat page limited to food and the plan (a prompt file, widenable later), occasion menus. *Data:* meal names, tags, ingredients, dates, slot types and ratings with comments, members as "member N"; no dietary rules or allergies stored *(Amended 2026-11-04: the UI no longer says so; was "the UI says so")*. *Language:* the member's. *Memory:* the chat lives in the session only. *Seasons:* the model decides from the date and "Hungary". *Cap:* $5 a month per household in the app. *(Amended 2026-11-04, owner: $10 a month per household, set with `mm.ai.monthly-cap-usd` and the `AI_MONTHLY_CAP_USD` variable; was $5.)* *Index:* custom `meal_embedding` table, synced lazily per request by content hash (no events, no scheduler). *Off by default* (`mm.ai.enabled`). The model id, EU region and embedding size are fixed by #157's spike. *(Amended 2026-11-04, #157 spike: the chat model that answered is `gemini-3.5-flash` in the `eu` multi-region (`europe-west3` also answered for chat); the embedding model is `gemini-embedding-001` in `europe-west3` at 768 dimensions, because it is not offered in `eu`, so the config has its own embedding location. Prices per million tokens, not global: `gemini-3.5-flash` $1.65 in and $9.90 out. `gemini-2.5-flash` is retired. Google's terms: it does not train on customer data without permission, but it may log prompts for abuse monitoring, which the privacy note must say. The final chat model is D33.)* *(Amended 2026-12-15, D34: from #201 on, the **names** of the recipe files linked to a meal may go to the model too; was: meal names, tags, ingredients, dates, slot types and ratings only. The files' contents are never read or sent.)* | Decided (owner, 2026-11-03; #157 to #162) |
 | D33 | **Which Gemini model to use, and its prices.** Chosen from the eval report (#162) by the owner. *Provisional choice (owner, 2026-11-04):* chat `gemini-3.5-flash` in the `eu` multi-region, embeddings `gemini-embedding-001` in `europe-west3` at 768 dimensions, with the D32 prices. `gemini-3.8-flash` is GA in Google's global catalogue but was not listed in `europe-west3` or `eu` when checked on 2026-11-04, so it is not usable in the chosen regions yet. The #162 eval confirms or replaces this choice before the owner signs it off. No GitHub variable or Cloud Run setting changes until then (production stays off). | Provisional (owner, 2026-11-04; confirm at #162) |
+| D34 | **Recipes from Google Drive (planned 2026-12-15, owner interview).** A meal links to files in the household's Google Drive recipe folder. The app stores a **link, never a copy**, and Drive alone decides who can open a file. *Access:* the owner shares one folder (subfolders included) as Viewer with the app's runtime service account `mm-runtime`, so there are no personal tokens, no extra Google consent and no key. The scope is `drive.readonly`, because searching inside files needs it; the app asks for names and other metadata only and never downloads content. *Who:* the household owner connects the folder, and only a folder whose Drive owner is that person; otherwise anyone who knows a folder's link could list its file names. Every member can search, link and unlink. *Search:* names are matched in the app against an in-memory list of the folder (kept 10 minutes, with a Refresh button), because Google matches only the start of a name, so "leves" would miss "Húsleves"; text inside files is matched by Google, and hits outside the household's own list are dropped. *Links:* at most 10 files per meal. A new name is picked up; a missing file is flagged, never removed by itself. *Modules:* a new module `recipes` depends on `catalog`, never the other way round: `catalog` declares `RecipeFileLookup` and `recipes` implements it. *Replaces* the web-link field `meal.recipe_url`: existing web links are deleted (owner's choice) after the feature is switched on. *Off by default* (`mm.recipes.enabled`). #197 proves with real calls what Google's documentation does not confirm: a keyless Drive token on Cloud Run, and that a Viewer can see who owns the folder. | Decided (owner, 2026-12-15; #197 to #206; access method confirmed or replaced by #197) |
 
 ---
 
@@ -466,9 +467,30 @@ owner: the backups come after the assistant, not before it).*
       ideas capped, a few seasonal checks. It runs by hand through `task ai:eval`, since it costs money
       and varies from run to run, so not in CI. Record the choice as D33.
 
+### Phase 8 — Recipes from Google Drive (`M4 – Recipes`, epic #196)
+*Runs now, before the backups (#62) and the repo audit (owner, 2026-12-15).* The design is D34; every issue
+carries its own `## Execution` brief. The feature stays hidden (`mm.recipes.enabled=false`) until the owner
+switches it on, so each merge can release safely.
+- [ ] Google Drive setup and live trial with invented files; no product code (#197)
+- [ ] `catalog`: recipe files on meals (V16) and the contracts the other issues build on (#198)
+- [ ] `recipes` module: Drive client, connected folder, search, switch, `fake-drive` profile (#199)
+- [ ] Recipe icon on the plan, the occasions and the library cards, and a "No recipe" filter (#200)
+- [ ] The assistant knows which meals have a recipe (#201)
+- [ ] "Recipe folder" card on the household page (#202)
+- [ ] Find and link recipes on the meal form and the meal page; flag missing files (#203)
+- [ ] Recipes page: browse, "Not linked yet", make a meal from a recipe (#204)
+- [ ] **Owner:** approve switching it on, share the real folder with the app's account and connect it
+- [ ] Remove the web-link field, docs close-out (#205)
+- [ ] Drop `meal.recipe_url` (V17) and the owner's phone checks (#206)
+
 ### Later ideas (`Mx – Parked`)
 A generated shopping list (needs amounts on ingredients, which D31 leaves out), meal photos, leftovers and "eat again soon" hints,
 an ICS calendar feed, a custom domain, email notifications.
+
+Recipe ideas left out of Phase 8 *(2026-12-15)*: fill a meal's ingredients from its recipe (the assistant
+proposes, a person confirms), paste a Drive link to a file outside the folder, several folders per household,
+recipes on the printed week, a cook view for today's meals, preview pictures, and creating a recipe Doc from a
+meal (needs write access to Drive, so a decision of its own).
 
 ---
 
@@ -485,6 +507,7 @@ an ICS calendar feed, a custom domain, email notifications.
 | `feedback` | `Rating` (member × slot) | publishes `RatingGiven` and `RatingWithdrawn` *(Amended 2026-11-03, D27; was `RatingGiven` only)* |
 | `sharing` | print view, `ShareLink` | uses `planning.SharedWeekReader` (an unchecked, minimal read) and `catalog.MealNameLookup` *(Amended 2026-11-03, D28; was `planning`'s API)* |
 | `assistant` *(Phase 7)* | tools, drafts, the embedding index, spend ledger, chat | no listeners *(Amended 2026-11-03, D32; was: listens for `MealChanged`, `RatingGiven` and `RatingWithdrawn`. The index is synced lazily per request, so no events are needed)*; uses `planning`, `feedback`, `catalog`, `household` and `identity` |
+| `recipes` *(Phase 8, planned)* | the connected Drive folder, the Drive client, the folder list and search | no listeners; implements `catalog.RecipeFileLookup`; uses `catalog`, `household` and `identity` (D34) |
 | `shared` | base entity, auditing, errors, i18n `t()` helper, htmx helpers | a shared kernel, not a business module |
 
 Package layout inside a module: the module's root package is its **public API** (services,
@@ -515,6 +538,7 @@ support. Other modules may only use the root package; the Modulith test enforces
 - `assistant_usage(household_id, month, input_tokens, output_tokens, cost_micro_usd)` (V13)
 - `meal_embedding(meal_id, household_id, content_hash, model, dims, embedding vector(768), updated_at)` (V14, Postgres only)
 - `assistant_draft(id, household_id, created_by, week_start, status, request_text, conversation, summary, created_at, version)` and `assistant_draft_item(id, draft_id, household_id, day_date, slot_type, position, meal_id NULL, idea_*)` (V15)
+- `meal_recipe(meal_id, household_id, file_id, name, mime_type, position)` and `recipe_folder(household_id, folder_id, name, connected_by, connected_at)` (V16, D34, planned). `meal.recipe_url` is dropped in V17 (#206).
 - Spring Session tables (`spring_session*`). *(Amended 2026-11-03, D32; was: Phase 7 adds `vector_store` (pgvector).)*
 
 ### 4.3 Request flow (for the Newcomer Guide)
@@ -611,6 +635,16 @@ meal-magician/
   The toolchain downloads Temurin 25 for compiling and testing. If the pinned Gradle version
   can't run on JDK 27 yet, run the wrapper on a supported JDK (`JAVA_HOME` or mise).
   *(Checked 2026-10-31: Gradle 9.8.2 runs on JDK 27, so no workaround is needed.)*
+- **Recipes in Drive (D34):**
+  - The app's Google account can technically read everything in the shared folder, so only recipes belong there.
+  - Every member sees the file names, even of a file they cannot open.
+  - Every household's folder is shared with the same app account, so keeping households apart is the app's job:
+    each search starts at the household's own folder, and tests cover two households.
+  - A new file can take up to 10 minutes to appear, unless somebody presses Refresh.
+  - A recipe that exists only as a web page has to be saved into the folder (for example as a PDF) to be linked.
+  - Dropping the old web links (#206) is permanent and the backups (#62) are not running yet. The owner gets a
+    list of the links first, a Neon branch is taken as a snapshot, and the merge needs the owner's explicit OK.
+  - Shared drives (Google Workspace) are not supported: their folders have no personal owner to check.
 - **`task` vs `go-task`:** on Arch the Task binary is `go-task`, and `task` is only a shell
   alias, so it isn't available in scripts or in Claude Code's non-interactive shell. Docs say
   `task …`; scripts and agents run `go-task …`, or the owner adds a real symlink
@@ -629,6 +663,7 @@ meal-magician/
   revoked or expired share link gives an anonymous browser a 404, the rating and share-management
   URLs of another household give 404, Lighthouse on a phone, and the PWA installed on a real phone.
 - **Phase 7:** the eval report is read and the model signed off (D33); suggestions are only drafts; the spend cap is enforced; the assistant is hidden when off; another household's data never appears in a prompt.
+- **Phase 8:** with two households and two folders, neither can find, link or list the other's files, also not by posting a file id; with Drive down, meals still open and save and no file is flagged as missing; on the owner's phone a Doc, a PDF and a photo open from the weekly plan, and a renamed and a moved file are both noticed.
 
 ---
 
@@ -737,6 +772,22 @@ meal-magician/
     | 6c | `repo-audit` | Approve filing issues outside this plan |
     | 6d | GDPR basics, security hardening, cost review | Privacy note wording, the deletion rules, reading the bill |
 
+11. **Next up (2026-12-15, Phase 8; D24/D25 apply).** Planned by Opus into ten issues under epic #196, with the
+    briefs in the issues and the blocked-by links on GitHub.
+
+    | Wave | Items (model) | Merge order |
+    |---|---|---|
+    | 8a | #197 Google setup and trial (`sonnet` high; no PR), #198 catalog backend, V16 (`sonnet` high) | — |
+    | 8b | #199 `recipes` module (`sonnet` high; needs #197 and #198), #200 icons and filter (`haiku` high), #201 assistant (`sonnet` high) | any |
+    | 8c | #202 folder card (`haiku` high), #203 find and link (`sonnet` high), #204 Recipes page (`sonnet` high) | #202 any time; #203 before #204 |
+    | — | Owner: switch it on, share and connect the folder, confirm the old web links can go | — |
+    | 8d | #205 remove the web-link field, docs close-out (`sonnet` high) | — |
+    | 8e | #206 drop the column, V17 (`haiku` high) | after #205 is **released**; the owner approves the merge |
+
+    Flyway: V16 is #198 and V17 is #206; no other issue of the phase adds a migration. `messages_*.properties`,
+    `TenantEndpoints` and `app.js` are touched by several issues: each adds its own block, PRs merge one at a
+    time and the next one rebases.
+
 ---
 
 ## 10. Progress log
@@ -816,3 +867,4 @@ meal-magician/
 | 2026-11-04 | **Assistant chat page and occasion help** (#161, PR #181, one `haiku` high subagent, no migration). The chat page (`/assistant`, nav item "Varázsló / Wizard") keeps its history in the session only: 20 turns, cleared by "New conversation", and a failed call leaves it unchanged. The scope is `mm.ai.chat-scope` (`food-and-plan`), whose policy text is `assistant/chat-policy-food.txt`; an unknown value fails startup. "Suggest a menu" on an occasion returns up to 6 library meals and 3 ideas; it never edits the menu itself. Not yet tested: history cleared on sign-out and session expiry, the English E2E, and the manual both-theme walk; the checklist item stays open for those. `sw.js` is `mm-static-v8`. | #161, #181 |
 | 2026-11-04 | **Assistant eval harness and docs close-out** (#162, PR #182, one `sonnet` high subagent). `./gradlew aiEval` (`task ai:eval`) runs 16 cases over an invented 42-meal household against the models named with `--models`, with 16 deterministic checks, and writes `build/eval/<timestamp>.md`. It is not in `task test` or CI. The runner stops a model at `--budget-usd` (default 2.00). Not done, and the owner's: the real run against two models, its report on the PR, and the D33 sign-off. D33 names only one chat model confirmed in `eu`/`europe-west3`, so the second candidate is the owner's to name. The `AI-Assistant` wiki page and the Roadmap pages describe the assistant as built. | #162, #182 |
 | 2026-11-04 | **Real Gemini calls fixed** (#183, PR #185, one `sonnet` high subagent per defect group, then one integration agent). The first real eval found four defects: the options were not the Google type, no model id was sent (so the client used a model this project cannot access), the tool calls were never executed, and an empty message reached the model. All four are fixed: `GoogleGenAiChatOptions` with the configured model, a 12-round tool loop in `ModelGateway`, no empty messages, a 120 s request budget (`mm.ai.request-timeout`), and names-only search with at most 4 searches per request. Targeted eval reruns pass. The full 16-case run on the final commit is not done, and D33 stays the owner's sign-off. AI location is `europe-west3`, not `eu`. | #183, #185 |
+| 2026-12-15 | **Phase 8 planned: recipes from Google Drive** (D34, D32 amended). Owner interview, then milestone `M4 – Recipes`, epic #196 and ten issues with execution briefs, in five waves. It runs before the backups (owner's choice). Docs only. | D34, #196 to #206 |
