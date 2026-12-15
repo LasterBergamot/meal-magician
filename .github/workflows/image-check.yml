@@ -1,0 +1,149 @@
+name: Image check
+
+# Once a month: does the version that is live miss security updates? (issue #215)
+#
+# Updates of the operating system get into the app only when its image is built, and that happens only
+# for a release. In a quiet month nobody would notice that the live app falls behind. This workflow
+# scans the live image and, when something has a fix, opens an issue for the owner; GitHub sends the
+# e-mail. It never releases by itself.
+#
+# GitHub switches a schedule off after 60 days without activity in a public repo; see
+# documentation/Hosting-Setup.md, "Monthly security check".
+on:
+  schedule:
+    # 05:17 UTC on the 1st. Not on the full hour, when GitHub is busy and starts runs late.
+    - cron: "17 5 1 * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Try the check on another released version, for example 1.0.12 (empty: the live one)"
+        required: false
+        type: string
+
+concurrency:
+  group: image-check
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  SERVICE: meal-magician
+
+jobs:
+  check:
+    name: Check the live image
+    # A run on another branch must not get the Google sign-in with code nobody reviewed.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # `id-token` lets Google verify the workflow, `security-events` uploads the details to the
+    # Security tab, `issues` writes the report.
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Sign in to Google Cloud (Workload Identity Federation, no key)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github-repo
+          service_account: mm-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # Reads the service's settings and downloads its image. Neither sends the app a request, so the
+      # app and the database stay asleep (PLAN.md D11). The image gets a neutral name, because the
+      # real one holds the Google Cloud project and this log is public.
+      - name: Download the live image
+        id: live
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$PROJECT_ID"
+          image=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" \
+            --format 'value(spec.template.spec.containers[0].image)')
+          live_version=${image##*:}
+          version=${VERSION_INPUT:-$live_version}
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a version like 1.0.12"
+            exit 1
+          fi
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker pull --quiet "${image%:*}:$version" >/dev/null
+          docker tag "${image%:*}:$version" checked-app
+          is_live=false
+          if [[ "$version" == "$live_version" ]]; then is_live=true; fi
+          echo "Checking v$version (live: $is_live)"
+          {
+            echo "version=$version"
+            echo "is_live=$is_live"
+          } >>"$GITHUB_OUTPUT"
+
+      # The same rules as the gate in ci.yml: high or critical, and only what has a fix.
+      - name: Scan it
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: checked-app
+          scanners: vuln
+          format: json
+          output: live.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+      - name: Count the problems
+        id: found
+        run: echo "count=$(bash scripts/image_check.sh count live.json)" >>"$GITHUB_OUTPUT"
+
+      # What a release would ship today. Tells the owner whether a release is enough.
+      - name: Build a trial image from main with today's updates
+        if: steps.found.outputs.count != '0'
+        run: docker build --quiet --tag trial-app .
+
+      - name: Scan the trial image
+        if: steps.found.outputs.count != '0'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: trial-app
+          scanners: vuln
+          format: json
+          output: fresh.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+      # The details, for people with write access only. Also when nothing was found: that closes the
+      # alerts of the last check. Not for a trial by hand, which says nothing about the live app.
+      - name: Scan it for the Security tab (SARIF)
+        if: steps.live.outputs.is_live == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: checked-app
+          scanners: vuln
+          format: sarif
+          output: live.sarif
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+      - name: Upload SARIF
+        if: steps.live.outputs.is_live == 'true'
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4
+        with:
+          sarif_file: live.sarif
+          category: live-image
+
+      - name: Tell the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LIVE_REPORT: live.json
+          FRESH_REPORT: fresh.json
+          VERSION: ${{ steps.live.outputs.version }}
+          IS_LIVE: ${{ steps.live.outputs.is_live }}
+          OWNER: ${{ github.repository_owner }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: bash scripts/image_check.sh report

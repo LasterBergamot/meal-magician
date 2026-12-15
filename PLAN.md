@@ -377,6 +377,8 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
 - [ ] **6d Security hardening:** review the security headers and the CSP; rate limit on invite and join,
       per IP, using the address Cloud Run appends rather than the first one the client sends (D28); a
       request size limit.
+- [x] **6d Monthly security check of the live image (#215)** *(added 2026-12-15, owner)*: `image-check.yml`
+      scans what is live and opens an issue for the owner when a release would bring security fixes.
 - [ ] **6d Cost and cold starts (D17):** after a month of nightly backups and the assistant running, read
       the bill against the $5 budget and the cold-start times, then record whether to stay on the JVM or
       move to native. **Owner:** read the bill.
@@ -878,3 +880,4 @@ meal-magician/
 | 2026-12-15 | **Recipe files on meals, backend** (#198, PR #208, one `sonnet` high subagent, Flyway V16). `meal_recipe` and `recipe_folder`, up to 10 files per meal, and the contracts for #199 to #204. Adding or removing a file raises the meal's version with `PESSIMISTIC_FORCE_INCREMENT`: the optimistic mode in the brief raises it only at commit, so the next save looked stale. The #197 trial ran against the owner's real folder, at their request, and confirmed the access method. | #197, #198, #208 |
 | 2026-12-15 | **Shorter cold starts** (#210, #211, PR #213). The owner found the app slow to open next to their other app. Measured on v1.0.12: 16 s in the median over 20 cold starts, about 3 s of it waiting for Neon. The JVM now uses only its fast compiler, and `DatabaseWakeUp` wakes the database while Spring loads. In the image on one CPU the start went from 7.9 s to 4.2 s; the effect on Cloud Run is still to be measured. A "starting up" page is planned as #212. | #210, #211, #212, #213 |
 | 2026-12-15 | **"Starting up" page** (#212, PR #214). The service worker keeps one page without any data and shows it while the app wakes up; the wanted page then opens by itself. Amends D5. Browser tests play a sleeping server. The owner's check on a real phone is open. | #212, #214 |
+| 2026-12-15 | **Monthly security check of the live image** (#215, PR #217, owner's idea). Scans what is live on the 1st of each month and opens an issue for the owner when a fix exists; it never releases by itself. An issue, not a pull request, because the updates are installed at build time and there is nothing to change in the code. | #209, #215, #217 |
