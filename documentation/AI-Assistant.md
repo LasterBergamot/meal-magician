@@ -40,12 +40,17 @@ What leaves the app for Google Vertex AI (Gemini) in a request:
 
 - meal names, notes, tags, ingredients and occasion types (the notes and names are also sent to be
   embedded for the meal search);
+- whether a meal has a recipe, and the **names** of its recipe files (at most 5 per meal, cut to
+  100 characters, on one line). The names are quoted text, like meal names. The files' contents are
+  never read or sent, and the recipe files are not part of the meal search text;
 - planned meals with dates and slot types, and occasion names and dates;
 - ratings (thumbs, stars) and **rating comments**;
 - what the member typed (the request, a follow-up, a chat message).
 
 What never leaves: display names and e-mail addresses (members appear as "member 1", "member 2"), the
-recipe links, and anything about another household.
+links and ids of recipe files, the contents of recipe files, and anything about another
+household. The assistant may say which recipe files a meal has, but it cannot open them or tell what is
+in them.
 
 Things to know:
 
