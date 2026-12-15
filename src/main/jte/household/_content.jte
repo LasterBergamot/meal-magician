@@ -56,5 +56,9 @@
     @template.household._invites(ctx = ctx, page = page)
   @endif
 
+  @if(ctx.recipes() && page.current() != null && page.current().isOwner())
+    <div hx-get="/recipes/folder" hx-trigger="load" hx-swap="outerHTML"></div>
+  @endif
+
   @template.household._create(ctx = ctx, page = page)
 </section>
