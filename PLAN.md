@@ -380,6 +380,12 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
 - [ ] **6d Cost and cold starts (D17):** after a month of nightly backups and the assistant running, read
       the bill against the $5 budget and the cold-start times, then record whether to stay on the JVM or
       move to native. **Owner:** read the bill.
+      *(2026-12-15: cold starts were measured ahead of this: median 16 s on v1.0.12 against D17's target of
+      2 to 4 s.)*
+  - [x] Use only the JVM's fast compiler (#210)
+  - [x] Wake the database while Spring is still loading (#211)
+  - [ ] Measure at least 5 cold starts after the release and record them on #210 and #211
+  - [ ] Show a "starting up" page while the app wakes (#212; amends D5's rule that `sw.js` never caches HTML)
 
 ### Phase 7 — AI assistant (`M3 – Assistant`, epic #8)
 *Built as stage 6b, before the backups (#62) and the repo audit (amended 2026-11-03; amended 2026-11-04,
@@ -604,7 +610,7 @@ meal-magician/
     `google-client-secret`)
   - `MM_ADMIN_EMAILS`
   - `MM_AI_ENABLED` and the Vertex settings (project, location, models, prices) only when the assistant is on; no key (D32)
-  - `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 …`
+  - `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1` *(Amended 2026-12-15, #210; was the memory flag only)*
 - **Scale to zero:** Cloud Run min instances 0, max 1; Neon autosuspend. Verify both really go
   idle; DB keepalives or outbound telemetry would keep Neon awake and burn its compute hours.
 - **Deploy (D13):** `release.yml` authenticates with Workload Identity Federation (pool

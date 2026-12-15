@@ -212,7 +212,8 @@ jobs:
           environment+="|SPRING_DATASOURCE_USERNAME=$DB_USERNAME"
           environment+="|GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
           environment+="|MM_ADMIN_EMAILS=$MM_ADMIN_EMAILS"
-          environment+="|JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75"
+          # The same flags as in the Dockerfile, or the JVM may reject the AOT cache (JvmFlagsTest).
+          environment+="|JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1"
           # No key: the runtime service account calls Vertex AI. A missing value is passed through
           # empty on purpose, so ProductionConfigGuard fails the start and names it.
           if [[ "${AI_ENABLED:-}" == "true" ]]; then
