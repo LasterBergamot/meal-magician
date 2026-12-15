@@ -12,7 +12,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
 - **Application class** `MealMagicianApplication` starts Spring Boot; everything lives below its
   package `hu.lasterbergamot.mealmagician`.
 - **Modules** (Spring Modulith): `identity`, `household`, `catalog`, `planning`, `feedback`,
-  `sharing`, `assistant` and the open shared kernel `shared`. Each has a `package-info.java` that says what the
+  `sharing`, `assistant`, `recipes` and the open shared kernel `shared`. Each has a `package-info.java` that says what the
   module owns; `catalog` and `planning` have their services, `catalog` also has the meal pages and `planning` the week
   page;
   `feedback` has the ratings backend and `sharing` the share links with their public page (both
@@ -20,6 +20,35 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   everything else goes in `internal/` and other modules may not import it.
   `ModularityTests` fails the build on a violation and writes module docs to
   `build/spring-modulith-docs`.
+- **Recipe files from Google Drive (#199), module `recipes`:** a household's owner connects one Drive
+  folder (shared with the app's runtime account as Viewer); members search its files and link them to
+  meals (the pages come in #202 to #204). **Off by default** (`mm.recipes.enabled=false`): no Google
+  call, no credentials, the quiet fragments (`/recipes/folder`, `/recipes/check`, `/recipes/options`)
+  answer 204 and every other `/recipes/**` route 404 (`RecipesGate`).
+  - **Drive client.** `GoogleDriveGateway` (a `RestClient` with connect and read timeouts of
+    `mm.recipes.timeout`, token from the runtime account through Google's application default
+    credentials with the `drive.readonly` scope, renewed by the library from Google's `expires_in`)
+    only sends `GET` to `/drive/v3/files` and `/drive/v3/files/{id}`; it never downloads content.
+    Query text is escaped; pages are followed (1000 a page, at most 50 parents a query, text matches
+    at most 3 pages). Every failure is a `RecipesUnavailableException` with the status only.
+    `FakeDriveGateway` (`fake-drive` profile) replaces it for tests and demos.
+  - **Connected folder.** `recipe_folder` (V16) through `RecipeFolderStore`; `RecipeService.connect`
+    checks owner role, the link form, that Drive shows the folder, that it is a folder, that its
+    Drive owner is the person connecting and that no other household has it
+    (`FolderRefusedException` with a `FolderProblem`).
+  - **File list and search.** `RecipeIndex` keeps an immutable list per household (breadth first
+    walk, shortcuts to files under their target, limits `max-files` 2000 and `max-folders` 200 that
+    set `truncated`), for 10 minutes (`index-ttl`), but an empty list only 1 minute
+    (`empty-index-ttl`, because a new share reaches the files after a few minutes). One load runs at a
+    time per household; a failed reload serves the older list marked stale and waits 30 seconds.
+    Names are matched in the app after folding accents; text inside files is matched by Google
+    (`textMatches`, from 3 characters) and **every match outside the household's own list is
+    dropped**. `RecipeService.check` says OK, MISSING or UNKNOWN and never MISSING when unsure.
+  - **Picker list.** `GET /recipes/options?q=&name=` (`RecipeOptionsController`,
+    `recipes/_options.jte`) returns `<li role="option" data-value data-label>` rows and one notice row.
+  - **Wiring.** `CatalogRecipeLookup` implements `catalog.RecipeFileLookup` (only while on);
+    `RecipesSwitchBean` feeds the `recipes` flag of `ViewContext`; `ProductionConfigGuard` refuses
+    `fake-drive` and a missing `MM_RECIPES_ACCOUNT`. Setup: `Hosting-Setup.md` part 10.
 - **The assistant (#157 to #162), module `assistant`:** the foundation (#157) comes first below, then
   the features that sit on it. It is **off by default** (`mm.ai.enabled=false`): then no Google
   client exists, no credentials are needed and the app starts as fast as before.

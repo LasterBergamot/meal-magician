@@ -42,6 +42,8 @@ dependencies {
     // The assistant (#157): Gemini on Vertex AI. Inert unless mm.ai.enabled=true (application.yml).
     implementation(libs.spring.ai.starter.model.google.genai)
     implementation(libs.spring.ai.starter.model.google.genai.embedding)
+    // The recipes module (#199) gets its Drive token from the runtime service account through this.
+    implementation(libs.google.auth.oauth2.http)
     // The Google SDK brings in Guava 33.4.0, which has CVE-2026-102554 (HIGH; the Trivy gate in
     // ci.yml fails on it). This pins the fixed release for every configuration. Remove it when the
     // SDK's own Guava is new enough.

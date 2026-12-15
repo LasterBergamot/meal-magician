@@ -242,6 +242,34 @@ Run it locally once to see it work (the app itself, not the eval): `gcloud auth 
 `MM_AI_ENABLED=true AI_PROJECT_ID=<project id> AI_LOCATION=europe-west3 AI_CHAT_MODEL=... AI_EMBEDDING_MODEL=...
 AI_EMBEDDING_LOCATION=europe-west3 AI_PRICE_IN=... AI_PRICE_OUT=...` (see `.env.example`).
 
+## Part 10 (optional, #197 to #206): recipe files from Google Drive
+
+Recipe files from Google Drive (PLAN.md D34) are **off** until you do this. Off, the app needs no
+Drive setup and `release.yml` passes nothing to Cloud Run. There is no key: the Cloud Run runtime
+account `mm-runtime` reads Drive with its own identity, and the app only reads names and other
+metadata, never the content of a file.
+
+1. **Enable the API** (once): `gcloud services enable drive.googleapis.com --project <project id>`.
+2. **Share the recipe folder** in Google Drive with `mm-runtime@<project id>.iam.gserviceaccount.com`
+   as **Viewer**, with "Notify people" unticked. "Anyone with the link" is not needed. No key and no
+   extra IAM role are needed.
+3. **Wait a few minutes** before connecting the folder in the app: Drive needs time to pass a new
+   share on to the files. Until then the folder answers but lists no files, and the app does not
+   keep an empty list for long (one minute), so a refresh a little later shows the files.
+4. **Set the GitHub variable** `RECIPES_ENABLED` to `true` (anything else, or unset, keeps the
+   feature off). `release.yml` then passes `MM_RECIPES_ENABLED=true` and `MM_RECIPES_ACCOUNT` (the
+   address from step 2) to Cloud Run. With the variable `true` and the account missing the app
+   **refuses to start** and the error names it (`ProductionConfigGuard`).
+5. **In the app:** the household owner opens the recipe folder page and pastes the folder's link.
+   Only a folder whose Drive owner is the person connecting is accepted, and each folder can belong
+   to one household only. Members search and link files; the file list is kept in memory for 10
+   minutes (a Refresh button reloads it).
+
+Locally, without Google: start with the `fake-drive` profile (`SPRING_PROFILES_ACTIVE=dev,fake-drive`)
+and connect `fakefolder-alpha`. To use the real Drive on your machine: `gcloud auth
+application-default login`, share the folder with the address your login shows and set
+`MM_RECIPES_ENABLED=true` and `MM_RECIPES_ACCOUNT` (see `.env.example`).
+
 ## When you are done
 
 Tell the agent "setup done" plus the result of part 7 (no values). Nothing else is needed from you

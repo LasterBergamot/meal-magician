@@ -84,6 +84,22 @@ mm:
     timeout: 60s
     # Total time of one request across all its tool rounds; each call is also bounded by timeout.
     request-timeout: 120s
+  recipes:
+    # Recipe files from Google Drive (#199, PLAN.md D34). Off: no Google call, no credentials, the
+    # /recipes routes answer 204 (quiet fragments) or 404. MM_RECIPES_ENABLED=true turns it on
+    # (release.yml does that only when the GitHub variable RECIPES_ENABLED is 'true').
+    enabled: false
+    # The app's runtime service account, shown to owners so they know whom to share the folder with.
+    # ProductionConfigGuard requires it when the module is on.
+    account: ${MM_RECIPES_ACCOUNT:}
+    # Connect and read timeout of one call to Drive.
+    timeout: 5s
+    # How long a folder's file list is kept; a list with no file only empty-index-ttl, because a
+    # folder shared a moment ago lists no files for a few minutes (#197).
+    index-ttl: 10m
+    empty-index-ttl: 1m
+    max-files: 2000
+    max-folders: 200
   # Looked up by spring.ai.model.* below: the Spring AI provider to use for each value of
   # mm.ai.enabled. Quoted keys, because a bare true/false would be read as a boolean.
   ai-provider:

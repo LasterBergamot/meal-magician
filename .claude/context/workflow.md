@@ -52,10 +52,13 @@ client id/secret; use a separate dev OAuth client (`documentation/Auth-Setup.md`
 | `AI_PROJECT_ID` / `AI_LOCATION` / `AI_CHAT_MODEL` / `AI_EMBEDDING_MODEL` / `AI_EMBEDDING_LOCATION` | Vertex AI connection and model ids (no API key, the runtime account is used); required when the assistant is on, else `ProductionConfigGuard` fails the start |
 | `SPRING_PROFILES_ACTIVE=...,fake-ai` / `MM_AI_FAKE_DELAY` | the scripted assistant model (#160): switches the assistant on with no Google at all, for tests, `compose.e2e.yml` and a local look at the wizard (`MM_AI_FAKE_DELAY=8s` makes the waiting state visible). `ProductionConfigGuard` refuses it under `prod` |
 | `AI_PRICE_IN` / `AI_PRICE_OUT` | USD per million input / output tokens of the chat model, for the spend cap (`mm.ai.monthly-cap-usd`, default 10.00 per household and month) |
+| `MM_RECIPES_ENABLED` / `MM_RECIPES_ACCOUNT` | `true` turns the Google Drive recipe files on (default off: no Google call, no credentials needed); the account is the runtime service account address owners share their folder with (shown on the folder page). release.yml sets both only when the GitHub variable `RECIPES_ENABLED` is `true` (`documentation/Hosting-Setup.md` part 10); `ProductionConfigGuard` fails the start when the account is missing |
+| `SPRING_PROFILES_ACTIVE=...,fake-drive` | a made-up Drive (#199) with `fakefolder-alpha` and `fakefolder-bravo` (the owner is whoever connects), for tests, `compose.e2e.yml` and a local look at the recipe screens, with no Google at all. `ProductionConfigGuard` refuses it under `prod` |
 | `JAVA_TOOL_OPTIONS` | JVM flags on Cloud Run (`-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1`); keep them equal to the Dockerfile's (`JvmFlagsTest`) |
 
 Under the `prod` profile startup **fails closed** when the Google client, `MM_ADMIN_EMAILS` or a
-Postgres URL is missing, and, with `MM_AI_ENABLED=true`, when an `AI_*` setting is missing.
+Postgres URL is missing, and, with `MM_AI_ENABLED=true`, when an `AI_*` setting is missing, and, with
+`MM_RECIPES_ENABLED=true`, when `MM_RECIPES_ACCOUNT` is missing.
 
 ## Branches and releases
 

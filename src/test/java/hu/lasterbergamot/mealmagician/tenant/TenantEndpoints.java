@@ -214,5 +214,7 @@ public final class TenantEndpoints {
           TenantEndpoint.forMembers(
               POST,
               "/assistant/occasions/{occasionId}/ideas",
-              w -> Map.of("occasionId", w.homeOccasionId())));
+              w -> Map.of("occasionId", w.homeOccasionId())),
+          // the recipe picker's list (#199): every member may search the household's recipe folder
+          TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE));
 }

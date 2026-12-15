@@ -60,6 +60,25 @@ paths:
     session, a header or a log line; the list and revoke responses hold neither the token nor its
     hash. Print shows slot notes, so it uses the checked services and is members-only; the public
     page has no notes.
+- **Recipe folders from Google Drive (D34, #199):** all households share their folders with the
+  **same** app account (`mm-runtime`), so a Drive answer is never household-safe by itself.
+  - **Isolation:** the file list (`recipes.internal.RecipeIndex`) is built per household by walking
+    from that household's own connected folder. Text matches from Google cover every folder the
+    account can see, so `RecipeRanking.byText` drops any id that is not in the household's list;
+    a new search path must do the same. Never return a Drive answer straight to a page.
+  - **Ownership check:** only the household owner connects a folder, and only a folder whose Drive
+    owner is that person (addresses compared trimmed and ignoring case; `FolderProblem.NOT_YOURS`),
+    otherwise anyone who knew a folder's link could list its file names. A plain member gets 403
+    (`OwnerOnlyException`); a folder connected to another household is `TAKEN` (unique key).
+  - **The one client:** `GoogleDriveGateway` only sends `GET` to `/drive/v3/files` and
+    `/drive/v3/files/{id}` with the `drive.readonly` scope; file contents are never downloaded (no
+    `alt=media`, no `/export`). The token is the runtime account's own (no key). Search text goes to
+    Google inside the query (escaped).
+  - **Privacy:** file names, search text, folder ids and addresses are never logged and never put in
+    an exception message (a Drive failure is `RecipesUnavailableException` with the status at
+    most). A failed Drive never reads as "nothing found" or "file missing": `FileState.UNKNOWN`.
+  - **Fail closed in prod:** `ProductionConfigGuard` refuses `fake-drive`, and `mm.recipes.enabled`
+    without `MM_RECIPES_ACCOUNT`.
 - **Tenancy (D8):** another household's data → 404; owner-only action by a member → 403.
   The current household comes from the session and is re-checked against membership on every request
   (`household.internal.CurrentHouseholdResolver`; controllers declare a `CurrentHousehold` parameter

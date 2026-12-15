@@ -12,6 +12,9 @@ google-java-format = "2.0.0"
 checkstyle = "14.3.0"
 jacoco = "0.8.16"
 playwright = "1.64.0"
+# Already resolved through the Gemini SDK (#157); declared on its own so the Drive client (#199) does not
+# depend on it by accident. Keep it equal to the version the SDK brings.
+google-auth = "1.33.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -41,6 +44,9 @@ spring-modulith-starter-test = { module = "org.springframework.modulith:spring-m
 spring-modulith-docs = { module = "org.springframework.modulith:spring-modulith-docs" }
 jte-spring-boot-starter = { module = "gg.jte:jte-spring-boot-starter-4", version.ref = "jte" }
 lombok = { module = "org.projectlombok:lombok" }
+# Application default credentials for the Drive client (recipes module, #199): the runtime service
+# account on Cloud Run, no key.
+google-auth-oauth2-http = { module = "com.google.auth:google-auth-library-oauth2-http", version.ref = "google-auth" }
 # End-to-end tests (src/e2eTest). JUnit and AssertJ are versioned by the Spring Boot BOM.
 playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

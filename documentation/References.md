@@ -22,6 +22,10 @@ Official documentation for everything Meal Magician uses. Add a row when you ado
 | Google Gen AI Java SDK (`eu` and `us` multi-region endpoints) | https://github.com/googleapis/java-genai |
 | Google Application Default Credentials (`gcloud auth application-default login`, how the app and the eval log in without a key) | https://cloud.google.com/docs/authentication/application-default-credentials |
 | Gradle `JavaExec` (the `aiEval` task that runs the eval) | https://docs.gradle.org/current/dsl/org.gradle.api.tasks.JavaExec.html |
+| Google Drive API v3: `files.get` and `files.list` (the only two calls of the recipes module) | https://developers.google.com/workspace/drive/api/reference/rest/v3/files |
+| Google Drive API: search query terms (`in parents`, `fullText contains`, `trashed`) and escaping | https://developers.google.com/workspace/drive/api/guides/ref-search-terms |
+| Google Drive API: shortcuts (`shortcutDetails`) | https://developers.google.com/workspace/drive/api/guides/shortcuts |
+| Google auth library for Java (`GoogleCredentials`, token renewal) | https://github.com/googleapis/google-auth-library-java |
 | Flyway | https://documentation.red-gate.com/flyway |
 | Lombok | https://projectlombok.org/features/ |
 | Spring Modulith `ApplicationModule` / `Documenter` | https://docs.spring.io/spring-modulith/reference/fundamentals.html |
