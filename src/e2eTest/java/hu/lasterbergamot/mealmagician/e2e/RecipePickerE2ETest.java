@@ -202,7 +202,7 @@ class RecipePickerE2ETest {
   /** Removing asks first; the confirm names the file and the list answers without it. */
   private static void removeBehindTheConfirm(Page page) {
     Locator items = page.locator("#recipes ul[aria-label='Az étel receptfájljai'] > li");
-    Locator remove = page.locator("#recipes button[aria-label='Receptfájl eltávolítása: Lecsó']");
+    Locator remove = page.locator("#recipes button:has-text('Receptfájl eltávolítása: Lecsó')");
     assertThat(remove.boundingBox().width).isGreaterThanOrEqualTo(44);
     assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(44);
     remove.click();
