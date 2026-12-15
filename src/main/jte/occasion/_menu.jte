@@ -7,7 +7,10 @@
 @param ViewContext ctx
 @param OccasionDetailPage page
 <%-- The menu of an occasion, in order (#112, #113). Each meal links to its page; an archived meal
-     says so with a badge, because it can still be on a menu. "Add a meal" opens the page-level pick
+     says so with a badge, because it can still be on a menu. A book icon after the name opens the
+     meal's recipe file (meal/_recipe_link), beside the link and never inside it. On a phone the name
+     takes the whole row and the three buttons wrap below it: beside them a long name got a few
+     letters per line. From md the name shares the row with the buttons. "Add a meal" opens the page-level pick
      sheet (occasion-pick-sheet, in detail.jte) through the Alpine sheetOpener; the link also works
      without JavaScript. A line has Move up and Move down forms (only where the move is possible, with
      no icon, because the UP icon is a thumbs-up) and a Remove button behind a confirm. Every success
@@ -27,11 +30,12 @@
   <ol aria-label="${ctx.t("occasion.menu.list.label")}" class="flex flex-col gap-2">
     @for(MenuLine line : page.menu())
       <li data-item-id="${line.itemId()}" class="flex flex-wrap items-center gap-2 rounded-md border-2 border-outline bg-surface-raised px-3 py-2">
-        <span class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <span class="flex min-w-0 basis-full flex-wrap items-center gap-2 md:flex-1">
           <a href="${line.mealHref()}" class="min-w-0 break-words font-extrabold text-ink hover:text-brand">${line.mealName()}</a>
           @if(line.archived())
             @template.ui._badge(tone = "neutral", label = ctx.t("meal.archived"), icon = null)
           @endif
+          @template.meal._recipe_link(ctx = ctx, recipes = line.recipes(), mealId = line.mealId(), mealName = line.mealName())
         </span>
         <div class="flex flex-wrap items-center gap-2">
           @if(line.canMoveUp())

@@ -241,6 +241,14 @@ paths:
   checkbox `#plan-show-all` ("Show all meals") inside the `group/grid` wrapper shows them. CSS only;
   write the variant classes whole and keep a space before `@endif`, or Tailwind misses the class.
   A test or script must open the disclosure or tick the box before it uses a hidden slot's control.
+- **Recipe icon beside a meal's link (#200, D34), `meal/_recipe_link.jte`:** a planned meal and an
+  occasion menu line hold a link to the meal's own page or slot, and the book icon that opens the
+  recipe is a **sibling** of that link, never inside it (nested links are invalid HTML). The
+  row is `flex` with the meal link `flex-1 min-w-0` and the icon `h-11 w-11`, so a long name still
+  wraps. A library card shows only a `Recipe` badge, because the card's stretched link covers it.
+  The "No recipe" chip is `recipe=none` in the URL and a hidden input in `#meal-state`; it is a
+  filter on the found meals (`MealsPageFactory`), not a search field. `PlannedMeal` and `MenuLine`
+  carry the files as their last component, so a test that builds one passes `List.of()`.
 - **Week editing (#98):** the week's many slot controls share two page-level sheets: a `ui/_sheet`
   with an empty `trigger`, opened by a link with `x-data="sheetOpener"`, `data-sheet="<id>"` and
   `hx-get`/`hx-target` (the link also works without JavaScript). A confirm may open from a sheet,

@@ -42,7 +42,11 @@ public enum IconName {
   WAND,
   SPARKLES,
   PRINTER,
-  SHARE;
+  SHARE,
+  BOOK,
+  FILE_TEXT,
+  TABLE,
+  IMAGE;
 
   /**
    * The name used in templates and in the {@code data-icon} attribute: the constant in lower case,

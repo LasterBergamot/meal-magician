@@ -1,5 +1,8 @@
 package hu.lasterbergamot.mealmagician.planning.internal;
 
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
+import java.util.List;
+
 /**
  * One meal on an occasion's menu as the detail page shows it, with its place so the page can know
  * whether a move up or down is possible. The menu draws a Move up and a Move down form for the
@@ -11,9 +14,17 @@ package hu.lasterbergamot.mealmagician.planning.internal;
  * @param archived whether the meal is archived; the menu then shows an Archived badge
  * @param position the place on the menu, counted from 0
  * @param size how many meals the menu has, so the last place is {@code size - 1}
+ * @param recipes the meal's recipe files, for the book icon beside the meal; empty when it has
+ *     none, never {@code null}
  */
 public record MenuLine(
-    long itemId, long mealId, String mealName, boolean archived, int position, int size) {
+    long itemId,
+    long mealId,
+    String mealName,
+    boolean archived,
+    int position,
+    int size,
+    List<RecipeFile> recipes) {
 
   /**
    * The address of the meal's page.

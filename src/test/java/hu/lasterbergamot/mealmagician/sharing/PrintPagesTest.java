@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.OccasionType;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import hu.lasterbergamot.mealmagician.planning.OccasionDetails;
@@ -63,6 +64,8 @@ class PrintPagesTest {
     long annas = households.create(anna, "Annas").id();
     long cilis = households.create(cili, "Cilis").id();
     long stew = meals.quickAdd(anna, annas, "Goulash stew").id();
+    meals.addRecipe(
+        anna, annas, stew, new RecipeFile("file-id-stew00001", "Stew.pdf", "application/pdf"));
     long soup = meals.quickAdd(anna, annas, "Fish soup").id();
     long foreign = meals.quickAdd(cili, cilis, "Foreign dish").id();
     planning.add(anna, annas, MONDAY, SlotType.LUNCH, stew, "Less salt please");
@@ -96,6 +99,16 @@ class PrintPagesTest {
         .contains("Grandma party")
         .contains("Ebéd")
         .contains("Vacsora");
+  }
+
+  @Test
+  void aMealWithARecipeFileIsPrintedWithoutAnyDriveLink() throws Exception {
+    String html = body(print("?week=2026-W45", anna).andExpect(status().isOk()));
+
+    assertThat(html)
+        .contains("Goulash stew")
+        .doesNotContain("drive.google.com")
+        .doesNotContain("file-id-stew00001");
   }
 
   @Test

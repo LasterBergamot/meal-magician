@@ -121,7 +121,8 @@ class WeekPageFactory {
         meal.archived(),
         slot.note(),
         slot.position(),
-        slot.version());
+        slot.version(),
+        meal.recipes());
   }
 
   private static DayPlan day(

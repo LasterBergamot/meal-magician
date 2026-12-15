@@ -136,7 +136,13 @@ class OccasionPageFactory {
       MealView meal = byId.get(item.mealId());
       menu.add(
           new MenuLine(
-              item.id(), item.mealId(), meal.name(), meal.archived(), item.position(), size));
+              item.id(),
+              item.mealId(),
+              meal.name(),
+              meal.archived(),
+              item.position(),
+              size,
+              meal.recipes()));
     }
     return new OccasionDetailPage(
         occasion.id(),
