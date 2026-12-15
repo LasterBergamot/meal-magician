@@ -18,6 +18,8 @@ paths:
   constructor and never take an id from the model; its only write into another module is
   `PlanningService.applyDraft`, called when a member accepts a draft. Never put a display name or
   e-mail address into a prompt (`Pseudonyms`), and keep model calls outside database transactions.
+  Recipe files (D34, #201) reach the model as names only (`AssistantTools.recipeNames`: at most 5, one
+  line, 100 characters, quoted data); never a file id, a link or content, and `MealDocument` ignores them.
 - **A module's root package is its public API** (services, DTO/command records, events).
   Everything else lives in `<module>/internal/` (entities, repositories, controllers). Never
   import another module's `internal` package; `ApplicationModules.of(...).verify()` in
