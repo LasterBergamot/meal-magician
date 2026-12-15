@@ -55,8 +55,8 @@ jobs:
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       # Reads the service's settings and downloads its image. Neither sends the app a request, so the
-      # app and the database stay asleep (PLAN.md D11). The image gets a neutral name, because the
-      # real one holds the Google Cloud project and this log is public.
+      # app and the database stay asleep (PLAN.md D11). The image gets a neutral name for the
+      # steps below. The mask hides the project id only from here on; the sign-in has printed it.
       - name: Download the live image
         id: live
         env:

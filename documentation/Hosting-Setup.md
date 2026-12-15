@@ -320,8 +320,10 @@ the rules of the CI gate: only problems rated high or critical that have a fix.
   next check adds a comment to it. If the trial image cannot be built, you still get the issue; it then
   asks you to run the check again.
 
-The check never releases anything, and it does not wake the app or the database. The issue and the log
-hold numbers only, because the repo is public; the details are in the **Security** tab.
+The check never releases anything, and it does not wake the app or the database. The repo is
+public, so the issue and the log only say how many problems there are; the details are in the
+**Security** tab. The log does show the Google Cloud project id, as the log of every release does. It is
+a name, not a password: nobody can sign in with it.
 
 To check now: **Actions → Image check → Run workflow**. With a version, for example `1.0.12`, it tries
 the check on that release instead, and the issue says that it is a trial.
