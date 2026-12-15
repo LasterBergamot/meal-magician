@@ -45,4 +45,8 @@ paths:
 - **Cloud Run + Neon (D11):** min 0 / max 1 instances, request-based billing; nothing in the app
   or CI may ping the app or the database periodically. Secrets in Secret Manager, config in
   GitHub variables, never in the repo. Runbook: `documentation/Hosting-Setup.md`.
-- Trivy scans the image in CI and uploads SARIF.
+- Trivy scans the image in CI and uploads SARIF. The gate fails on any fixable HIGH/CRITICAL finding,
+  and a pinned base image lags behind Ubuntu, so the runtime stage runs `apt-get upgrade`. Keep
+  `APT::Update::Error-Mode=any` there: without it a failed download passes silently. `ci.yml`
+  passes the date as `OS_UPDATES_DAY`, so the layer cache never serves updates older than a day.
+  The step stays **before** the AOT training run, which records the final image's JRE setup.

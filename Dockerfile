@@ -28,6 +28,17 @@ RUN --mount=type=cache,target=/root/.gradle \
     && java -Djarmode=tools -jar build/libs/app.jar extract --destination /workspace/extracted
 
 FROM eclipse-temurin:25-jre@sha256:a640968ae55027b322cedd5f8228b01a84baff0b9e9360e47601c6a111ba1699
+# Ubuntu's security updates on top of the pinned base image: the image on Docker Hub can be weeks
+# behind, and the Trivy gate in CI fails on every high finding that already has a fix.
+# `Error-Mode=any` matters: without it `apt-get update` succeeds even when nothing could be
+# downloaded, and the updates would be skipped silently.
+# CI passes the date as OS_UPDATES_DAY. A changed value makes BuildKit run this step again, so its
+# layer cache never serves updates older than a day. A build without a cache needs no value.
+ARG OS_UPDATES_DAY=unset
+RUN echo "Ubuntu updates for: ${OS_UPDATES_DAY}" \
+    && apt-get -o APT::Update::Error-Mode=any update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 # uid 10001 is not in use by the base image; no home directory and no login shell.
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
