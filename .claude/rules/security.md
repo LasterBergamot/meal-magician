@@ -109,6 +109,11 @@ paths:
 - Spring Security gotcha: an explicit `exceptionHandling().authenticationEntryPoint(...)` overrides
   every `defaultAuthenticationEntryPointFor(...)` mapping, which silently disables the htmx
   `HX-Redirect` rule. Register entry points only as mappings.
+- **Public files never open the session (#212).** A session is a database row, and signing in gives it a
+  new id; a file request that overlaps and writes the row back restores the old id, which signs the
+  person out again. Spring MVC did that on every request in two places, both off: flash attributes
+  (`NoFlashMapManager`; do not use `RedirectAttributes`) and
+  `spring.mvc.publish-request-handled-events`. `PublicRequestsLeaveTheSessionAloneTest` checks it.
 - Session clean-up is not scheduled (D11): `SessionCleanupOnSignIn` deletes expired sessions at
   sign-in. `SessionStoreTests` fails if a timer ever appears.
 - `/starting` (#212) is public for GET only (`PUBLIC_GET_PATHS`): every browser keeps a copy, so it must
