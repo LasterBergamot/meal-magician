@@ -57,6 +57,11 @@ public final class TenantEndpoints {
               POST,
               "/households/invites/{inviteId}/revoke",
               w -> Map.of("inviteId", w.homeInviteId())),
+          // recipe folder (#202): the owner's card; a plain member gets 204 on GET and 403 on POST
+          TenantEndpoint.forMembers(GET, "/recipes/folder", w -> NONE),
+          TenantEndpoint.ownerOnly(POST, "/recipes/folder", w -> NONE),
+          TenantEndpoint.ownerOnly(POST, "/recipes/folder/refresh", w -> NONE),
+          TenantEndpoint.ownerOnly(POST, "/recipes/folder/disconnect", w -> NONE),
           // occasions (#112): every member may plan occasions
           TenantEndpoint.forMembers(GET, "/occasions", w -> NONE),
           TenantEndpoint.forMembers(GET, "/occasions/new", w -> NONE),

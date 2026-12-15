@@ -54,6 +54,21 @@ assistant (Phase 7) are built; what is still open is the owner's phone checks (#
   `household/join.jte` is the page an invite link opens: a centred card with the household name and
   a Join button, or a danger alert with the reason the link was refused (the status code is 404,
   403 or 410) and a way back.
+- `recipes/_folder.jte` (#202): the owner-only "Recipe folder" card under the invites card. The
+  households page does not draw it: it holds one `div` that loads `GET /recipes/folder` on `load`
+  (`household` may not import `recipes`, and reading Drive takes a few seconds), and only when
+  `ctx.recipes()` is on and the person owns the current household. Not connected: three numbered
+  steps (share with the app's address as Viewer, copy the link, paste it), the address in a
+  read-only field with a Copy button (the `clipboard` component), and a link field with
+  `novalidate`, so the server judges a long Drive link. A refused link is 422 with the card, the
+  reason under the field (one message per `FolderProblem`; "not shared" says a new share can take
+  a few minutes) and the typed link kept. Connected: the folder's name, the file count, the
+  last-read time, a warning when the list is cut at its limit or Drive could not be reached, a
+  Refresh button and a Disconnect button behind a `ui/_confirm`. Every action answers with the
+  whole `#recipe-folder` section. A plain member gets 204 on the GET (no card) and 403 on each POST;
+  refresh is owner-only here, although the service lets any member refresh. The card shows the
+  app account's address to the owner only, and says that the account can read every file and
+  that all members see the file names.
 - `household/members.jte` and `household/_members.jte` (#43, R5b): the page at
   `/households/members` (linked from the current household's row on `/households`). Everyone sees
   the members as rows with an avatar (the initials come from `MemberRow.initials()`, which reuses

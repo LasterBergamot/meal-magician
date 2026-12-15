@@ -77,6 +77,18 @@ class RecipesOffTest {
   }
 
   @Test
+  void theHouseholdPageHasNoFolderCardWhileOff() throws Exception {
+    String page =
+        mvc.perform(get("/households").with(signedInAs(user)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page).doesNotContain("/recipes/folder");
+  }
+
+  @Test
   void everyOtherRouteIsNotFound() throws Exception {
     mvc.perform(signed(get("/recipes"))).andExpect(status().isNotFound());
     mvc.perform(signed(get("/recipes/files"))).andExpect(status().isNotFound());
