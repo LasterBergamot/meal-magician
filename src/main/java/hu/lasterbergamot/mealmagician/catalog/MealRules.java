@@ -1,15 +1,16 @@
 package hu.lasterbergamot.mealmagician.catalog;
 
+import hu.lasterbergamot.mealmagician.shared.text.TextFold;
 import java.net.URI;
-import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * The input rules for meals, recipe links and tags, in one place so the service, its tests and
@@ -36,8 +37,11 @@ final class MealRules {
   /** The most ingredients one meal can have. */
   static final int INGREDIENTS_PER_MEAL = 30;
 
-  /** The combining accent marks that {@link Normalizer} splits off a letter. */
-  private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+  /** The longest stored recipe file name; a longer one is cut. */
+  static final int RECIPE_NAME_MAX = 300;
+
+  /** The longest stored MIME type; a longer one is cut. */
+  static final int RECIPE_MIME_MAX = 150;
 
   private MealRules() {}
 
@@ -231,9 +235,69 @@ final class MealRules {
    * @return the accent-free, lower-case, cleaned name
    */
   static String ingredientKey(String name) {
-    String decomposed =
-        Normalizer.normalize(name.strip().replaceAll("\\s+", " "), Normalizer.Form.NFD);
-    return MARKS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT);
+    return TextFold.fold(name);
+  }
+
+  /**
+   * Cleans the recipe files a meal should carry. A file listed twice is kept once, at its first
+   * place. Only the shape is checked here (the id pattern and the limit); whether the file really
+   * is in the household's folder is the job of {@code RecipeResolver}, before the service is
+   * called.
+   *
+   * @param raw the wanted files in order, or {@code null} for "leave the meal's files as they are"
+   * @return the files distinct by id, in the order given, with the name cut to {@link
+   *     #RECIPE_NAME_MAX} and the type to {@link #RECIPE_MIME_MAX} characters; {@code null} for
+   *     {@code null}
+   * @throws InvalidMealException with {@code RECIPE_UNKNOWN} if an entry or its id is missing or
+   *     does not look like a Drive file id, or {@code RECIPE_LIMIT} if there are more than {@link
+   *     RecipeFile#MAX_PER_MEAL} different files
+   */
+  static List<RecipeFile> recipes(Collection<RecipeFile> raw) {
+    if (raw == null) {
+      return null;
+    }
+    Map<String, RecipeFile> byId = new LinkedHashMap<>();
+    for (RecipeFile file : raw) {
+      RecipeFile cleaned = recipeFile(file);
+      byId.putIfAbsent(cleaned.fileId(), cleaned);
+    }
+    if (byId.size() > RecipeFile.MAX_PER_MEAL) {
+      throw new InvalidMealException(MealProblem.RECIPE_LIMIT);
+    }
+    return new ArrayList<>(byId.values());
+  }
+
+  /**
+   * Cleans one recipe file for storing it.
+   *
+   * @param file the file, may be {@code null}
+   * @return the file with its name and type cut to the column sizes (a missing name or type becomes
+   *     empty)
+   * @throws InvalidMealException with {@code RECIPE_UNKNOWN} if the file or its id is missing or
+   *     does not look like a Drive file id
+   */
+  static RecipeFile recipeFile(RecipeFile file) {
+    if (file == null || !RecipeFile.isValidId(file.fileId())) {
+      throw new InvalidMealException(MealProblem.RECIPE_UNKNOWN);
+    }
+    return new RecipeFile(
+        file.fileId(), cut(file.name(), RECIPE_NAME_MAX), cut(file.mimeType(), RECIPE_MIME_MAX));
+  }
+
+  /**
+   * Cleans a refreshed file name, for {@code refreshRecipeNames}.
+   *
+   * @param name the name Drive reports now, may be {@code null}
+   * @return the name cut to {@link #RECIPE_NAME_MAX}, or {@code null} when it is {@code null} or
+   *     blank (a blank name never replaces a stored one)
+   */
+  static String recipeName(String name) {
+    return name == null || name.isBlank() ? null : cut(name, RECIPE_NAME_MAX);
+  }
+
+  private static String cut(String text, int max) {
+    String value = text == null ? "" : text;
+    return value.length() > max ? value.substring(0, max) : value;
   }
 
   /**

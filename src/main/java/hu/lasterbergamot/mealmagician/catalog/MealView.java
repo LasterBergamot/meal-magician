@@ -19,6 +19,8 @@ import java.util.List;
  *     form is noticed
  * @param ingredients the ingredient names as first typed, ordered by their accent-free key; empty
  *     when the meal has none. Names only: there are no amounts.
+ * @param recipes the recipe files in the order they were added; empty, never {@code null}, when the
+ *     meal has none
  */
 public record MealView(
     long id,
@@ -29,4 +31,5 @@ public record MealView(
     List<OccasionType> occasionTypes,
     boolean archived,
     long version,
-    List<String> ingredients) {}
+    List<String> ingredients,
+    List<RecipeFile> recipes) {}

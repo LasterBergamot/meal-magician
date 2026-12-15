@@ -20,7 +20,8 @@ class MealDocumentTest {
         List.of(OccasionType.BIRTHDAY, OccasionType.HOLIDAY),
         false,
         3L,
-        ingredients);
+        ingredients,
+        List.of());
   }
 
   @Test
@@ -48,7 +49,16 @@ class MealDocumentTest {
   void leavesOutEmptyLinesAndTheRecipeLink() {
     var bare =
         new MealView(
-            2L, "Toast", null, "https://x.example", List.of(), List.of(), false, 0L, List.of());
+            2L,
+            "Toast",
+            null,
+            "https://x.example",
+            List.of(),
+            List.of(),
+            false,
+            0L,
+            List.of(),
+            List.of());
 
     assertThat(MealDocument.of(bare)).isEqualTo("Name: Toast");
     assertThat(MealDocument.of(meal("Toast", "   ", List.of(), List.of())))

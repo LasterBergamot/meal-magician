@@ -108,6 +108,23 @@ class PostgresMealTests extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  void theForeignKeyRefusesALinkBetweenAMealAndAnotherHouseholdOnPostgres() {
+    long anna = HouseholdTestSupport.insertUser(jdbc, "pg-rec-fk-anna");
+    long bela = HouseholdTestSupport.insertUser(jdbc, "pg-rec-fk-bela");
+    long annasHome = households.create(anna, "Rec fk anna").id();
+    long belasHome = households.create(bela, "Rec fk bela").id();
+    long annasStew = meals.quickAdd(anna, annasHome, "Stew").id();
+
+    assertThatThrownBy(() ->
+            jdbc.update(
+                "insert into meal_recipe (meal_id, household_id, file_id, name, mime_type,"
+                    + " position) values (?, ?, 'file-id-aaaaaa', 'n', 'application/pdf', 0)",
+                annasStew,
+                belasHome))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
   void ingredientsAreSavedSearchedAndSuggestedOnPostgres() {
     long anna = HouseholdTestSupport.insertUser(jdbc, "pg-ing-anna");
     long home = households.create(anna, "Ing anna").id();

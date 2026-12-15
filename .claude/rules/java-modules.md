@@ -28,7 +28,10 @@ paths:
   `catalog` cannot call `PlanningService` (that would be a cycle). The module that is depended on
   declares an interface in its public package, and the other module implements it in its `internal`
   package: `catalog.RecentMealsProvider`, implemented by `planning.internal.PlanningRecentMeals`.
-  The arrow stays `planning -> catalog`. Shared types follow the same reasoning: `OccasionType`
+  The arrow stays `planning -> catalog`. The same pattern serves Drive: `catalog.RecipeFileLookup`
+  (does this file exist in the household's recipe folder?) is implemented by the `recipes` module
+  (#199), and `catalog.internal.RecipeResolver` takes it through an `ObjectProvider`, so the catalog
+  still works, without new files, where no bean exists. Shared types follow the same reasoning: `OccasionType`
   lives in `catalog`.
 - **Unchecked readers (D28):** the rule "every public service method checks household membership"
   has exactly two guarded exceptions, both for the public share-link page where nobody is signed

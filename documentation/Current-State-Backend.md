@@ -316,6 +316,36 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     loser waits for the winner and then simply finds its row. It stays in the caller's
     transaction, so a refused meal leaves no stray tag or ingredient. `PostgresNameRaceTests` forces the
     overlap and fails without the fix.
+  - **Recipe files from Google Drive (V16, #198, Phase 8):** a meal can carry up to 10 Drive files
+    next to its single `recipeUrl` (which stays until #205). The tables are `meal_recipe` (primary key
+    `(meal_id, file_id)`, a copy of the file `name` and `mime_type`, `position`, `household_id`, and a
+    composite foreign key to `meal`, so the database refuses a link across households) and
+    `recipe_folder` (one connected folder per household, used from #199). Public types in `catalog`:
+    `RecipeFile(fileId, name, mimeType)` (`href()` builds `https://drive.google.com/open?id=` plus the
+    id on the server, `kind()`, `suggestedMealName()`, `isValidId`), `RecipeKind`, `RecipeUse`,
+    `RecipeFileLookup` (implemented by the `recipes` module, #199) and `RecipesUnavailableException`.
+    `MealDetails` and `MealView` got a last component `recipes`; **`null` in `MealDetails.recipes`
+    leaves a meal's files as they are, an empty list removes them all** (the older constructors pass
+    `null`, so an old caller cannot wipe files). The ids must match `[A-Za-z0-9_-]{10,128}`
+    (`RECIPE_UNKNOWN`), more than 10 different files is `RECIPE_LIMIT`, and a posted list drops
+    repeats and keeps the order. `MealView.recipes()` is never `null`.
+  - **Recipe methods:** `MealService.addRecipe(userId, householdId, mealId, file)` appends (no change
+    if already linked), `removeRecipe(..., fileId)` (no change if not linked), `refreshRecipeNames(userId,
+    householdId, namesById)` (updates only names that differ, returns how many; no version change and
+    no event, names cut to 300 characters) and `recipeUse(userId, householdId)` (`RecipeUse(fileId,
+    mealId, mealName, archived)`, for the overview). All are membership-checked and scoped by
+    household: another household's meal is `MealNotFoundException` (404). `search` reads every
+    meal's files in one query, like the ingredients. `catalog.internal.RecipeResolver.resolve(userId,
+    householdId, current, postedIds)` turns the ids a form posted into files: ids already linked are
+    taken from the meal without asking Drive, only new ones go to `RecipeFileLookup` (an unknown one is
+    `RECIPE_UNKNOWN`, a Drive failure or a missing lookup bean is `RECIPES_UNAVAILABLE`); it must be
+    called outside a transaction. `MealFormPage` shows the three new problems under the field
+    `recipes` (`meal.error.recipes.limit`, `.unknown`, `.unavailable`).
+  - **Version rule for files:** adding or removing a file, and an `edit` that changes the files,
+    raise the meal's `version` although no `meal` column changed, so a form opened earlier is refused
+    as stale; a name refresh does not. The service does it with `EntityManager.lock(meal,
+    PESSIMISTIC_FORCE_INCREMENT)`, which also queues two simultaneous adds so the limit of 10 holds.
+    `MealDocument` (the assistant's embedding text) ignores files, so no meal is embedded again.
   - **Known gaps:** none at the moment. Until the picker (#156) the meal form sends no ingredients,
     so saving a meal through the form clears its ingredients.
 - **Weekly plan (#80), module `planning`:** `PlanningService` is the public entry point. `week`
@@ -508,7 +538,8 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     templates with their items, see the copy, occasion and template bullets above),
     `V10__rating.sql` (`rating`, see the ratings bullet above), `V11__share_link.sql`
     (`share_link`, see the share links bullet above) and `V12__ingredient.sql` (`ingredient`,
-    `meal_ingredient` and the starter list `ingredient_seed`, see the meal library above).
+    `meal_ingredient` and the starter list `ingredient_seed`, see the meal library above) and
+    `V16__recipes.sql` (`meal_recipe` and `recipe_folder`, see the recipe files bullet above).
   - **Profiles:** `dev` points at in-memory H2 in PostgreSQL mode; `postgres` points at the
     compose Postgres (override with `SPRING_DATASOURCE_URL`/`_USERNAME`/`_PASSWORD`) and adds the
     `postgresql/` folder. Use them together as `dev,postgres`. With no profile there is no

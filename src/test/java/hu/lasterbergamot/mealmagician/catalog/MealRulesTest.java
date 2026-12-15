@@ -278,4 +278,76 @@ class MealRulesTest {
         .extracting(e -> ((InvalidMealException) e).problem())
         .isEqualTo(MealProblem.INGREDIENT_INVALID);
   }
+
+  // ---- recipe files ----
+
+  private static RecipeFile recipe(String id) {
+    return new RecipeFile(id, "Name " + id, "application/pdf");
+  }
+
+  private static MealProblem recipeProblem(Runnable action) {
+    return ((InvalidMealException)
+            assertThatThrownBy(action::run).isInstanceOf(InvalidMealException.class).actual())
+        .problem();
+  }
+
+  @Test
+  void noRecipeListMeansLeaveTheFilesAlone() {
+    assertThat(MealRules.recipes(null)).isNull();
+    assertThat(MealRules.recipes(List.of())).isEmpty();
+  }
+
+  @Test
+  void recipesAreDistinctByIdInTheOrderGiven() {
+    List<RecipeFile> cleaned =
+        MealRules.recipes(
+            List.of(recipe("bbbbbbbbbb"), recipe("aaaaaaaaaa"), recipe("bbbbbbbbbb")));
+
+    assertThat(cleaned).extracting(RecipeFile::fileId).containsExactly("bbbbbbbbbb", "aaaaaaaaaa");
+  }
+
+  @Test
+  void tenFilesAreAcceptedAndAnEleventhIsRefused() {
+    List<RecipeFile> ten =
+        java.util.stream.IntStream.range(0, 10).mapToObj(i -> recipe("file-id-0" + i)).toList();
+    List<RecipeFile> eleven = new java.util.ArrayList<>(ten);
+    eleven.add(recipe("file-id-10"));
+
+    assertThat(MealRules.recipes(ten)).hasSize(10);
+    assertThat(recipeProblem(() -> MealRules.recipes(eleven))).isEqualTo(MealProblem.RECIPE_LIMIT);
+    // Repeats do not count towards the limit.
+    assertThat(
+            MealRules.recipes(java.util.stream.Stream.concat(ten.stream(), ten.stream()).toList()))
+        .hasSize(10);
+  }
+
+  @Test
+  void anIdThatIsNotADriveIdOrAMissingEntryIsUnknown() {
+    assertThat(recipeProblem(() -> MealRules.recipes(List.of(recipe("short")))))
+        .isEqualTo(MealProblem.RECIPE_UNKNOWN);
+    assertThat(recipeProblem(() -> MealRules.recipes(Arrays.asList((RecipeFile) null))))
+        .isEqualTo(MealProblem.RECIPE_UNKNOWN);
+    assertThat(recipeProblem(() -> MealRules.recipeFile(recipe(null))))
+        .isEqualTo(MealProblem.RECIPE_UNKNOWN);
+  }
+
+  @Test
+  void aRecipeNameAndTypeAreCutAndMissingOnesBecomeEmpty() {
+    RecipeFile cut =
+        MealRules.recipeFile(new RecipeFile("file-id-aaaaaa", "n".repeat(301), "m".repeat(151)));
+    RecipeFile missing = MealRules.recipeFile(new RecipeFile("file-id-aaaaaa", null, null));
+
+    assertThat(cut.name()).hasSize(300);
+    assertThat(cut.mimeType()).hasSize(150);
+    assertThat(missing.name()).isEmpty();
+    assertThat(missing.mimeType()).isEmpty();
+  }
+
+  @Test
+  void aRefreshedNameIsCutAndABlankOneIsIgnored() {
+    assertThat(MealRules.recipeName("x".repeat(301))).hasSize(300);
+    assertThat(MealRules.recipeName("New.pdf")).isEqualTo("New.pdf");
+    assertThat(MealRules.recipeName("  ")).isNull();
+    assertThat(MealRules.recipeName(null)).isNull();
+  }
 }

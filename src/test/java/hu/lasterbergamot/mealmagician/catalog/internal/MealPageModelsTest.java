@@ -25,7 +25,7 @@ import org.springframework.beans.factory.ObjectProvider;
 class MealPageModelsTest {
 
   private static MealView meal(long id, String name) {
-    return new MealView(id, name, null, null, List.of(), List.of(), false, 0, List.of());
+    return new MealView(id, name, null, null, List.of(), List.of(), false, 0, List.of(), List.of());
   }
 
   // ---- MealFilter ----
@@ -170,7 +170,7 @@ class MealPageModelsTest {
 
   private static MealView withIngredients(long id, String... ingredients) {
     return new MealView(
-        id, "m" + id, null, null, List.of(), List.of(), false, 0, List.of(ingredients));
+        id, "m" + id, null, null, List.of(), List.of(), false, 0, List.of(ingredients), List.of());
   }
 
   // ---- MealFilter and ingredients ----
@@ -228,7 +228,8 @@ class MealPageModelsTest {
             List.of(OccasionType.PARTY),
             false,
             3,
-            List.of("egg"));
+            List.of("egg"),
+            List.of());
 
     MealForm form = MealForm.of(stored);
 
@@ -281,6 +282,12 @@ class MealPageModelsTest {
     assertThat(rejection(form, MealProblem.TAG_INVALID).error("tags")).isNotNull();
     assertThat(rejection(form, MealProblem.TAG_INVALID).error("name")).isNull();
     assertThat(rejection(form, MealProblem.INGREDIENT_INVALID).error("ingredients")).isNotNull();
+    assertThat(rejection(form, MealProblem.RECIPE_LIMIT).error("recipes"))
+        .isEqualTo("meal.error.recipes.limit");
+    assertThat(rejection(form, MealProblem.RECIPE_UNKNOWN).error("recipes"))
+        .isEqualTo("meal.error.recipes.unknown");
+    assertThat(rejection(form, MealProblem.RECIPES_UNAVAILABLE).error("recipes"))
+        .isEqualTo("meal.error.recipes.unavailable");
     assertThat(form.details().ingredients()).isEmpty();
     assertThat(MealFormPage.of(form).conflict()).isFalse();
     assertThat(MealFormPage.stale(form).conflict()).isTrue();
