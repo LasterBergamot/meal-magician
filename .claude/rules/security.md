@@ -92,6 +92,9 @@ paths:
   `HX-Redirect` rule. Register entry points only as mappings.
 - Session clean-up is not scheduled (D11): `SessionCleanupOnSignIn` deletes expired sessions at
   sign-in. `SessionStoreTests` fails if a timer ever appears.
+- `/starting` (#212) is public for GET only (`PUBLIC_GET_PATHS`): every browser keeps a copy, so it must
+  hold nothing about anybody and start no session (`csrfMetaSource` gives it no token;
+  `StartingPageTests`).
 - **A new static folder must be added to `PUBLIC_PATHS`** (`/css`, `/js`, `/icons`, `/fonts`, …).
   Spring Security remembers the last request it turned away and redirects there after sign-in, so
   a font or image requested by the login page would send the person to that file instead of `/`

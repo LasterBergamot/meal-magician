@@ -37,6 +37,17 @@ class MessagesTest {
   }
 
   @Test
+  void aHelperForOneLanguageIgnoresTheRequestsLanguage() {
+    LocaleContextHolder.setLocale(Locale.ENGLISH);
+
+    Messages hungarian = messages.in(SupportedLocales.HUNGARIAN);
+
+    assertThat(hungarian.t("nav.skip")).isEqualTo("Ugrás a tartalomra");
+    assertThat(hungarian.language()).isEqualTo("hu");
+    assertThat(messages.in(Locale.GERMAN).language()).isEqualTo("hu");
+  }
+
+  @Test
   void fillsPlaceholders() {
     LocaleContextHolder.setLocale(Locale.ENGLISH);
 
