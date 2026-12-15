@@ -265,7 +265,7 @@ service account `mm-deployer@$GCP_PROJECT_ID.iam.gserviceaccount.com`), pushes
 `--max-instances 1`, `--memory 1Gi` (512 Mi is tight for a JVM with `MaxRAMPercentage=75`),
 `--cpu-boost`, `--port 8080`, `--allow-unauthenticated` (the app does its own
 sign-in), env vars `SPRING_PROFILES_ACTIVE=prod`, `SPRING_DATASOURCE_URL`, `_USERNAME`,
-`GOOGLE_CLIENT_ID`, `MM_ADMIN_EMAILS`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75`, and
+`GOOGLE_CLIENT_ID`, `MM_ADMIN_EMAILS`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1` (the same flags as in the Dockerfile), and
 `--set-secrets GOOGLE_CLIENT_SECRET=google-client-secret:latest,SPRING_DATASOURCE_PASSWORD=db-password:latest`.
 It then polls `/actuator/health` (16 tries, 15 s apart: the first request wakes the app and Neon
 and Flyway creates the tables) and runs the smoke test (below). Before building, the workflow checks that the version is

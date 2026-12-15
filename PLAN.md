@@ -380,6 +380,12 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
 - [ ] **6d Cost and cold starts (D17):** after a month of nightly backups and the assistant running, read
       the bill against the $5 budget and the cold-start times, then record whether to stay on the JVM or
       move to native. **Owner:** read the bill.
+      *(2026-12-15: cold starts were measured ahead of this: median 16 s on v1.0.12 against D17's target of
+      2 to 4 s.)*
+  - [x] Use only the JVM's fast compiler (#210)
+  - [x] Wake the database while Spring is still loading (#211)
+  - [ ] Measure at least 5 cold starts after the release and record them on #210 and #211
+  - [ ] Show a "starting up" page while the app wakes (#212; amends D5's rule that `sw.js` never caches HTML)
 
 ### Phase 7 — AI assistant (`M3 – Assistant`, epic #8)
 *Built as stage 6b, before the backups (#62) and the repo audit (amended 2026-11-03; amended 2026-11-04,
@@ -604,7 +610,7 @@ meal-magician/
     `google-client-secret`)
   - `MM_ADMIN_EMAILS`
   - `MM_AI_ENABLED` and the Vertex settings (project, location, models, prices) only when the assistant is on; no key (D32)
-  - `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 …`
+  - `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1` *(Amended 2026-12-15, #210; was the memory flag only)*
 - **Scale to zero:** Cloud Run min instances 0, max 1; Neon autosuspend. Verify both really go
   idle; DB keepalives or outbound telemetry would keep Neon awake and burn its compute hours.
 - **Deploy (D13):** `release.yml` authenticates with Workload Identity Federation (pool
@@ -870,3 +876,4 @@ meal-magician/
 | 2026-12-15 | **Phase 8 planned: recipes from Google Drive** (D34, D32 amended). Owner interview, then milestone `M4 – Recipes`, epic #196 and ten issues with execution briefs, in five waves. It runs before the backups (owner's choice). Docs only. | D34, #196 to #206 |
 | 2026-12-15 | **Ubuntu security updates in the image** (PR #209, owner approved). The Trivy gate failed on `main` (CVE-2026-136270, glibc) and held back the release of #189; the newest base image had no fix yet. The runtime stage now runs `apt-get upgrade`, and CI passes the date so that its layer cache redoes the step daily. | #189, #209 |
 | 2026-12-15 | **Recipe files on meals, backend** (#198, PR #208, one `sonnet` high subagent, Flyway V16). `meal_recipe` and `recipe_folder`, up to 10 files per meal, and the contracts for #199 to #204. Adding or removing a file raises the meal's version with `PESSIMISTIC_FORCE_INCREMENT`: the optimistic mode in the brief raises it only at commit, so the next save looked stale. The #197 trial ran against the owner's real folder, at their request, and confirmed the access method. | #197, #198, #208 |
+| 2026-12-15 | **Shorter cold starts** (#210, #211, PR #213). The owner found the app slow to open next to their other app. Measured on v1.0.12: 16 s in the median over 20 cold starts, about 3 s of it waiting for Neon. The JVM now uses only its fast compiler, and `DatabaseWakeUp` wakes the database while Spring loads. In the image on one CPU the start went from 7.9 s to 4.2 s; the effect on Cloud Run is still to be measured. A "starting up" page is planned as #212. | #210, #211, #212, #213 |

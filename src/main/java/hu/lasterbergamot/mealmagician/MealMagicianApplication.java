@@ -1,5 +1,6 @@
 package hu.lasterbergamot.mealmagician;
 
+import java.sql.DriverManager;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -19,6 +20,8 @@ public class MealMagicianApplication {
    * @param args command-line arguments, passed on to Spring Boot unchanged
    */
   public static void main(String[] args) {
+    // First, so the database wakes up while Spring is still loading (#211).
+    new DatabaseWakeUp(DriverManager::getConnection).start(System.getenv());
     SpringApplication.run(MealMagicianApplication.class, args);
   }
 }

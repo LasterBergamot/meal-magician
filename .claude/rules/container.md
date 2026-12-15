@@ -20,7 +20,12 @@ paths:
   after touching the Dockerfile or the JVM flags. The runtime image has no curl or wget, so the
   `HEALTHCHECK` uses bash's `/dev/tcp`.
 - `JAVA_TOOL_OPTIONS` sets memory via `-XX:MaxRAMPercentage`, never a fixed `-Xmx` larger than
-  the Cloud Run memory limit.
+  the Cloud Run memory limit. It also holds `-XX:TieredStopAtLevel=1` (#210): the fast compiler only,
+  because a cold start is mostly CPU time. The Dockerfile and `release.yml` each set the variable and
+  must agree, or the JVM may ignore the AOT cache without an error; `JvmFlagsTest` compares them.
+- **Cold start and Neon (#211):** `DatabaseWakeUp`, called first in `main`, opens and closes one
+  connection on a second thread when `SPRING_DATASOURCE_URL` is a Postgres address, so Neon wakes while
+  Spring loads. It runs once per start, never on a timer (D11), and logs nothing.
 - **compose.yml:** Postgres with pgvector for local dev. **compose.e2e.yml:** app image + Postgres
   + a stub OIDC provider (`navikt/mock-oauth2-server`, digest-pinned, config in
   `src/e2eTest/stub-oidc/config.json`), used only by `task test-e2e` / `task test-e2e:run`. The app discovers the stub as

@@ -80,6 +80,16 @@ What exists in `main` today:
   - **Cold start**, measured on the dev laptop (the app only; Cloud Run's CPU is slower, so
     #18 measures the real number): about 2.9 s without the cache and 1.3 s with it on in-memory H2;
     1.6 s on Postgres including three Flyway migrations.
+    **On Cloud Run** (logs of 20 cold starts of v1.0.12, November and December 2026) it was far
+    slower: 16 s in the median, 13 to 23 s in all. Most of it is CPU time for the JVM and Spring,
+    and about 3 s was waiting for Neon to wake. Two things shorten it:
+    - the JVM uses only its **fast compiler** (`-XX:TieredStopAtLevel=1`, #210). The slower,
+      optimising one pays off in programs that compute for a long time; this one mostly waits for
+      the database;
+    - `DatabaseWakeUp` **wakes the database while Spring is still loading** (#211), by opening and
+      closing one connection on a second thread as the first step of `main`. Before, Neon started
+      to wake only when Spring asked for its first connection.
+    To measure a start, look for `process running for` in the Cloud Run logs.
   - `compose.e2e.yml` starts the image, a pgvector Postgres and a stub OIDC provider
     (`navikt/mock-oauth2-server`) that signs in `e2e@example.test` without a login form. The
     app's `google` registration is pointed at it through `SPRING_SECURITY_OAUTH2_CLIENT_*`

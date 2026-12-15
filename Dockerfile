@@ -45,8 +45,11 @@ RUN groupadd --gid 10001 app \
 WORKDIR /app
 COPY --from=build /workspace/extracted/ ./
 # Set before the training run below on purpose: the cache is only valid for the heap settings it
-# was recorded with. Cloud Run overrides the variable with its own value (D11).
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+# was recorded with. Cloud Run overrides the variable with its own value (D11), which must be the
+# same: JvmFlagsTest compares this line with release.yml.
+# TieredStopAtLevel=1 (#210) keeps to the JVM's fast compiler: most of a cold start is CPU time, and
+# this app waits for the database far more than it computes.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1"
 # Start the app once to record which classes it loads (the `dev` profile brings an in-memory H2,
 # so no database is needed), and write them to a JDK 25 AOT cache. `onRefresh` stops the app as
 # soon as the Spring context is ready. At runtime a missing or stale cache is ignored, so a
