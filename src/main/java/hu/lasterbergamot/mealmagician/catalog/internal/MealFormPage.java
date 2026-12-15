@@ -9,8 +9,8 @@ import java.util.Map;
  *
  * @param form what the person typed or the stored values
  * @param errors the message key to show under a field, keyed by field name ({@code name}, {@code
- *     notes}, {@code recipeUrl}, {@code tags}, {@code ingredients}); empty for a form without
- *     errors
+ *     notes}, {@code recipeUrl}, {@code tags}, {@code ingredients}, {@code recipes}); empty for a
+ *     form without errors
  * @param conflict whether someone else changed the meal after this form was opened (HTTP 409)
  */
 public record MealFormPage(MealForm form, Map<String, String> errors, boolean conflict) {
@@ -40,6 +40,9 @@ public record MealFormPage(MealForm form, Map<String, String> errors, boolean co
       case RECIPE_URL_INVALID -> with(form, "recipeUrl", "meal.error.url.invalid");
       case TAG_INVALID -> with(form, "tags", "meal.error.tags.invalid");
       case INGREDIENT_INVALID -> with(form, "ingredients", "meal.error.ingredients.invalid");
+      case RECIPE_LIMIT -> with(form, "recipes", "meal.error.recipes.limit");
+      case RECIPE_UNKNOWN -> with(form, "recipes", "meal.error.recipes.unknown");
+      case RECIPES_UNAVAILABLE -> with(form, "recipes", "meal.error.recipes.unavailable");
     };
   }
 
@@ -56,8 +59,8 @@ public record MealFormPage(MealForm form, Map<String, String> errors, boolean co
   /**
    * The message key for a field.
    *
-   * @param field {@code name}, {@code notes}, {@code recipeUrl}, {@code tags} or {@code
-   *     ingredients}
+   * @param field {@code name}, {@code notes}, {@code recipeUrl}, {@code tags}, {@code ingredients}
+   *     or {@code recipes}
    * @return the key to pass to {@code ctx.t}, or {@code null} if the field has no error
    */
   public String error(String field) {

@@ -35,6 +35,19 @@ paths:
   composite foreign keys to its draft and, when `meal_id` is set, to `meal`; a check requires
   exactly one of `meal_id` and `idea_name`. A draft changes status only through the conditional
   update `DraftRepository.claim`.
+- `meal_recipe` and `recipe_folder` (V16, common, #198, Phase 8) hold the Google Drive recipe files.
+  `meal_recipe` has primary key `(meal_id, file_id)`, a copy of the file's `name` and `mime_type`, a
+  `position` (the order they were added), `household_id` and a composite foreign key
+  `(meal_id, household_id)` to `meal` (`ON DELETE CASCADE`), so the database refuses a link across
+  households; `ix_meal_recipe_household_file` serves "which meals use this file". `recipe_folder` has
+  one row per household (the connected Drive folder; `folder_id` is unique across households) and
+  gets its entity and its only writer in #199 (`recipes` module), so no entity maps it before then.
+  File ids and names are household data: never log them. **A recipe change raises the meal's
+  `version` although no `meal` column changed**: `MealService.addRecipe`, `removeRecipe` and an
+  `edit` that changes the files call `EntityManager.lock(meal, PESSIMISTIC_FORCE_INCREMENT)`, which
+  updates the version at once. (`OPTIMISTIC_FORCE_INCREMENT` raises it only at commit, so the view
+  returned by the service would carry the old version and the next save would look stale.) A name
+  refresh (`refreshRecipeNames`) does not touch the version.
 - Aggregates that users edit concurrently (`meal`, `meal_slot`, `plan_template`, `occasion`,
   `occasion_template`, `household`) carry a `version` column (`@Version`).
 - Child rows of a template or menu (`plan_template_item`, `occasion_item`,
