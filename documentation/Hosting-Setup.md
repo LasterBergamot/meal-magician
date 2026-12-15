@@ -306,6 +306,30 @@ Run it yourself against any running instance, for example the local image
 every check passed, 1 a check failed, 2 a missing or invalid URL. It cannot check signing in
 with Google (that cannot be automated); the sign-in on a phone stays a manual check.
 
+## Monthly security check
+
+Ubuntu's security updates get into the app only when its image is built, and that happens only for a
+release. So `image-check.yml` (#215) scans the image that is live on the 1st of every month. It uses
+the rules of the CI gate: only problems rated high or critical that have a fix.
+
+- **Nothing found:** nothing happens, and an issue left open from an earlier check is closed.
+- **Something found:** it builds a trial image from `main`, scans that as well, and opens an issue
+  assigned to the repo owner. GitHub sends the e-mail (**Settings → Notifications** on your GitHub
+  account must allow it). The issue says whether a release is enough (**Actions → Release → Run
+  workflow**) or whether a Dependabot pull request has to be merged first. While the issue is open, the
+  next check adds a comment to it.
+
+The check never releases anything, and it does not wake the app or the database. The issue and the log
+hold numbers only, because the repo is public; the details are in the **Security** tab.
+
+To check now: **Actions → Image check → Run workflow**. With a version, for example `1.0.12`, it tries
+the check on that release instead, and the issue says that it is a trial.
+
+**If the repo is quiet for 60 days, GitHub switches the schedule off.** It does that to every public
+repo, and the workflow does not try to get around it. GitHub usually sends an e-mail about it, and
+**Actions → Image check** shows a banner; press **Enable workflow** there. If the check itself fails,
+GitHub reports the failed run by e-mail too.
+
 ## Scale to zero
 
 - Cloud Run: min instances 0, so no instance runs (or costs) between requests; the first request

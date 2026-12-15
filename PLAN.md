@@ -377,6 +377,8 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
 - [ ] **6d Security hardening:** review the security headers and the CSP; rate limit on invite and join,
       per IP, using the address Cloud Run appends rather than the first one the client sends (D28); a
       request size limit.
+- [x] **6d Monthly security check of the live image (#215)** *(added 2026-12-15, owner)*: `image-check.yml`
+      scans what is live and opens an issue for the owner when a release would bring security fixes.
 - [ ] **6d Cost and cold starts (D17):** after a month of nightly backups and the assistant running, read
       the bill against the $5 budget and the cold-start times, then record whether to stay on the JVM or
       move to native. **Owner:** read the bill.
