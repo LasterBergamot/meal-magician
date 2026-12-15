@@ -17,8 +17,10 @@ import org.springframework.web.util.UriComponentsBuilder;
  * @param ingredient the chosen ingredient; never {@code null}, blank for none
  * @param archived whether archived meals are listed too
  * @param sort {@link #RECENT} or {@link #NAME}
+ * @param noRecipe whether only meals without any recipe file are listed ({@code ?recipe=none})
  */
-public record MealFilter(String q, String tag, String ingredient, boolean archived, String sort) {
+public record MealFilter(
+    String q, String tag, String ingredient, boolean archived, String sort, boolean noRecipe) {
 
   /** Recently planned meals first, then the newest additions. The default. */
   public static final String RECENT = "recent";
@@ -39,12 +41,29 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
    */
   public static MealFilter of(
       String q, String tag, String ingredient, boolean archived, String sort) {
+    return of(q, tag, ingredient, archived, sort, false);
+  }
+
+  /**
+   * Builds a filter from the raw request parameters, including the "no recipe" switch.
+   *
+   * @param q the search text, may be {@code null}
+   * @param tag the tag, may be {@code null}
+   * @param ingredient the ingredient, may be {@code null}
+   * @param archived whether archived meals are wanted
+   * @param sort the sort order; anything but {@code name} means {@link #RECENT}
+   * @param noRecipe whether only meals without a recipe file are wanted
+   * @return a filter with trimmed text and a known sort
+   */
+  public static MealFilter of(
+      String q, String tag, String ingredient, boolean archived, String sort, boolean noRecipe) {
     return new MealFilter(
         q == null ? "" : q.strip(),
         tag == null ? "" : tag.strip(),
         ingredient == null ? "" : ingredient.strip(),
         archived,
-        NAME.equals(sort) ? NAME : RECENT);
+        NAME.equals(sort) ? NAME : RECENT,
+        noRecipe);
   }
 
   /**
@@ -61,14 +80,14 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
   }
 
   /**
-   * Whether the search text, a tag or an ingredient narrows the list (the archived switch does
-   * not). The chip rows list what the household uses, and for that they need the unfiltered meals
-   * whenever this is true.
+   * Whether the search text, a tag, an ingredient or the "no recipe" switch narrows the list (the
+   * archived switch does not). The chip rows list what the household uses, and for that they need
+   * the unfiltered meals whenever this is true.
    *
-   * @return {@code true} if the text, the tag or the ingredient is set
+   * @return {@code true} if the text, the tag, the ingredient or the no-recipe switch is set
    */
   public boolean narrows() {
-    return !q.isBlank() || !tag.isBlank() || !ingredient.isBlank();
+    return !q.isBlank() || !tag.isBlank() || !ingredient.isBlank() || noRecipe;
   }
 
   /**
@@ -82,7 +101,7 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
   }
 
   /**
-   * The address of the same list with one part changed.
+   * The address of the same list with one part changed; the "no recipe" switch is kept as it is.
    *
    * @param newTag the tag to filter by; blank for none
    * @param newIngredient the ingredient to filter by; blank for none
@@ -91,6 +110,25 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
    * @return a {@code /meals?...} address with the search text kept and defaults left out
    */
   public String href(String newTag, String newIngredient, boolean newArchived, String newSort) {
+    return href(newTag, newIngredient, newArchived, newSort, noRecipe);
+  }
+
+  /**
+   * The address of the same list with one part changed, including the "no recipe" switch.
+   *
+   * @param newTag the tag to filter by; blank for none
+   * @param newIngredient the ingredient to filter by; blank for none
+   * @param newArchived whether archived meals are shown
+   * @param newSort {@link #RECENT} or {@link #NAME}
+   * @param newNoRecipe whether only meals without a recipe file are shown
+   * @return a {@code /meals?...} address with the search text kept and defaults left out
+   */
+  public String href(
+      String newTag,
+      String newIngredient,
+      boolean newArchived,
+      String newSort,
+      boolean newNoRecipe) {
     UriComponentsBuilder url = UriComponentsBuilder.fromPath("/meals");
     if (!q.isBlank()) {
       url.queryParam("q", "{q}");
@@ -107,6 +145,9 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
     if (NAME.equals(newSort)) {
       url.queryParam("sort", NAME);
     }
+    if (newNoRecipe) {
+      url.queryParam("recipe", "none");
+    }
     return url.encode()
         .buildAndExpand(Map.of("q", q, "tag", newTag, "ingredient", newIngredient))
         .toUriString();
@@ -118,7 +159,7 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
    * @return the same as {@link #href} with this filter's own values
    */
   public String href() {
-    return href(tag, ingredient, archived, sort);
+    return href(tag, ingredient, archived, sort, noRecipe);
   }
 
   /**
@@ -149,6 +190,15 @@ public record MealFilter(String q, String tag, String ingredient, boolean archiv
    */
   public String hrefToggleArchived() {
     return href(tag, ingredient, !archived, sort);
+  }
+
+  /**
+   * The address of this list with the "no recipe" switch flipped.
+   *
+   * @return the address to fetch
+   */
+  public String hrefToggleNoRecipe() {
+    return href(tag, ingredient, archived, sort, !noRecipe);
   }
 
   /**

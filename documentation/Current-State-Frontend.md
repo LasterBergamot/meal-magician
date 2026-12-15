@@ -86,7 +86,8 @@ does a meal of another household. Every member may use the library, so no route 
 behaviour is in [[Current State: Backend]].
 
 - **Routes:** `GET /meals` is the list, with `q` (part of a name), `tag`, `archived=true` and
-  `sort` (`recent`, the default, or `name`). `GET /meals/{id}` is one meal. `GET /meals/new` and
+  `sort` (`recent`, the default, or `name`), and `recipe=none` (only meals without a recipe file;
+  the "No recipe" chip). `GET /meals/{id}` is one meal. `GET /meals/new` and
   `POST /meals` create a meal; `GET /meals/{id}/edit` and `POST /meals/{id}` edit it.
   `POST /meals/quick` is the quick add (name only). `POST /meals/{id}/archive` and
   `POST /meals/{id}/restore` take a meal out of the list and put it back.
@@ -117,7 +118,15 @@ behaviour is in [[Current State: Backend]].
   info alert with a Restore button.
 - **Recipe links** are shown on the meal's page only. They open in a new tab with
   `rel="noopener noreferrer"`, so the other site cannot reach back into this tab. The list card
-  shows no recipe link, because a link inside the card's stretched link is not allowed.
+  shows no recipe link, because a link inside the card's stretched link is not allowed; it shows a
+  neutral "Recipe" badge with the book icon instead (#200).
+- **Recipe icon (#200):** a planned meal (week, `plan/_meal_item.jte`) and an occasion menu line
+  (`occasion/_menu.jte`) show a 44 px book icon beside the meal's own link (`meal/_recipe_link.jte`),
+  never inside it. One file opens `RecipeFile.href()` in a new tab (`rel="noopener noreferrer"`);
+  several open `/meals/{id}#recipes`; none draws nothing. The accessible name carries the meal's
+  name (`meal.recipes.open` / `meal.recipes.openSeveral`). The printed week and the public share
+  page draw no icon and no link (D28). `PlannedMeal` and `MenuLine` carry the files as their last
+  component.
 - **Ingredients (#156):** the form has an ingredient picker (`ui/_combobox`, below) under the tags.
   `GET /meals/ingredients?q=` (`IngredientOptionsController`, a member-only route registered in
   `TenantEndpoints`) answers with the rows of the list only (`meal/_ingredient_options.jte`): the
@@ -196,8 +205,8 @@ is in [[Current State: Backend]].
   (`historyCacheSize: 0`), so without it a Back after an htmx swap that pushed the URL refetched
   the page with `HX-Request` and swapped only a fragment into `<body>`. Now a history miss reloads
   the whole page. This also fixes Back on `/meals`, which had the same fault.
-- **Content:** a slot with meals shows each meal's name, an "Archived" badge for an archived meal
-  (the plan keeps it) and the slot's note; every slot that is drawn, empty or not, ends with an add control. The names come from one `MealService.search` of the whole library (archived included), not one
+- **Content:** a slot with meals shows each meal's name, a book icon when it has recipe files
+  (#200), an "Archived" badge for an archived meal (the plan keeps it) and the slot's note; every slot that is drawn, empty or not, ends with an add control. The names come from one `MealService.search` of the whole library (archived included), not one
   lookup per slot.
 - **Templates:** `week.jte` (the page) and `_week.jte` (the swap region), `_week_stepper.jte`,
   `_strip.jte`, `_day.jte` and `_slot_row.jte` (the phone), `_grid.jte` and `_cell.jte` (the
@@ -368,7 +377,7 @@ the household, so another household's occasion, menu item or template is a 404 o
   the banner goes into `#occasion-conflict` (`HX-Retarget`), and `app.js` closes the open dialog
   after that swap. Without htmx the detail page is drawn again with the banner.
 - **Menu (#113):** `OccasionMenuController` holds the menu routes. Each meal is linked and has an
-  Archived badge when archived. "Add a meal" (`#occasion-add-meal`) opens the page-level
+  Archived badge when archived, and a book icon after its name when it has recipe files (#200). "Add a meal" (`#occasion-add-meal`) opens the page-level
   `occasion-pick-sheet`, a `ui/_sheet` at the end of `detail.jte`, outside every section, through
   the Alpine `sheetOpener` (the link also works without JavaScript, as the page `occasion/pick`).
   The sheet is a copy of the plan's: library meals with recently planned ones first, a search that
@@ -796,7 +805,8 @@ The standalone CLI (no Node) compiles `src/main/css/app.css` into
   keeps focus inside and restores it on close.
   It also adds the CSRF header to htmx
   requests from `<meta name="_csrf">` tags, and redirects to `/` on an htmx 401/403.
-- `sw-register.js` registers the service worker.
+- `sw-register.js` registers the service worker and notes the page's language for the "starting up" page.
+- `starting.js` runs only on the "starting up" page (#212, see "PWA shell").
 
 The layout configures htmx for the strict CSP through a `htmx-config` meta tag: no `eval`, no
 script tags in swapped content, no injected `<style>`, no history snapshots in localStorage, and
@@ -935,18 +945,38 @@ sent to `/`. Sign-out is the shell's button (a POST to `/logout`, see "App shell
 `manifest.webmanifest` (served as `application/manifest+json` by `ManifestController`), icons in
 `static/icons/` (`favicon.svg`, 192, 512, maskable 512, `apple-touch-icon`: a cartoon wizard on a
 gold tile, generated by `scripts/generate-icons.py`), `static/favicon.ico` for browsers that ask
-for it, and `sw.js` (cache `mm-static-v6` since #160), which only caches `/css`, `/js`, `/icons`,
+for it, and `sw.js` (cache `mm-static-v9` since #212), which only caches `/css`, `/js`, `/icons`,
 `/fonts` and the manifest (stale-while-revalidate). The manifest's `theme_color` is `#6d3fe0`
-and its `background_color` is `#f8f5ff`, the Moonlight brand and stage. It never caches HTML or htmx fragments and there is no offline
-mode. While developing, tick "Update on reload" in the browser's dev tools, or a cached old
+and its `background_color` is `#f8f5ff`, the Moonlight brand and stage. It never caches htmx fragments or a page with data, and there is no offline
+mode. The one page it keeps is described next. While developing, tick "Update on reload" in the browser's dev tools, or a cached old
 stylesheet will confuse you. Chromium reports the manifest as installable; installing on a real
 Android/iOS phone is still a manual check (see the owner checks at the end of this page, #134).
 
 The manifest also has `categories` (food, lifestyle) and three `shortcuts` (Terv, Ételek,
 Alkalmak, pointing at `/plan`, `/meals`, `/occasions`, with `icon-192.png`). `base.jte` adds the
 iOS home-screen metas (`apple-mobile-web-app-capable`, `-title`, `mobile-web-app-capable`) and a
-meta description. The service worker never caches `/share/...` (D28) or any HTML;
+meta description. The service worker never caches `/share/...` (D28);
 `PwaAssetsTest.serviceWorkerPatternNeverMatchesSharePaths` fails if its pattern could match.
+
+### The "starting up" page (#212)
+
+After a quiet period the app sleeps, and waking it takes several seconds. The browser would show
+nothing in that time, so the service worker steps in:
+
+1. When the worker is installed, it stores a copy of `GET /starting` and the files that page loads.
+2. A page load that gets no answer within two seconds, or an error from Cloud Run itself, is answered
+   with that copy. The address bar keeps the wanted address.
+3. The page (`starting/page.jte`, `starting.js`) asks `/actuator/health` every two seconds. When the app
+   answers, it tells the worker and loads the wanted address. After 90 seconds it stops and offers
+   "Try again", so a forgotten tab never keeps the app awake.
+
+What makes it safe: the copy is the same for everybody, has no personal or household data, and starts
+no session. It holds both languages, and the script picks the language of the last page and the theme
+from its cookie. It never appears for share links, the sign-in round trip, form posts or htmx requests,
+and the app's own error pages are never replaced. On a slow connection the worker lets the reload
+through, so the page cannot send itself round in circles.
+
+It cannot help on somebody's very first visit, because the worker is not installed yet.
 
 ## Owner checks before v1.0.0 (#134)
 

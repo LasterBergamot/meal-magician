@@ -17,13 +17,33 @@ public class Messages {
 
   private final MessageSource messageSource;
 
+  /** The language of every text, or {@code null} for the language of the current request. */
+  private final Locale fixed;
+
   /**
    * Creates the helper.
    *
    * @param messageSource the source of {@code messages_hu} and {@code messages_en}
    */
   public Messages(MessageSource messageSource) {
+    this(messageSource, null);
+  }
+
+  private Messages(MessageSource messageSource, Locale fixed) {
     this.messageSource = messageSource;
+    this.fixed = fixed;
+  }
+
+  /**
+   * The same texts in one given language, whatever the request's language is. For a page that has
+   * to carry several languages at once, because no server will be there to choose (the "starting
+   * up" page, #212).
+   *
+   * @param locale the language; an unsupported one becomes Hungarian
+   * @return a helper that always answers in that language
+   */
+  public Messages in(Locale locale) {
+    return new Messages(messageSource, SupportedLocales.normalize(locale));
   }
 
   /**
@@ -40,12 +60,12 @@ public class Messages {
   }
 
   /**
-   * The supported locale of the current request.
+   * The supported locale of the current request, or the one chosen with {@link #in}.
    *
    * @return {@link SupportedLocales#HUNGARIAN} or {@link SupportedLocales#ENGLISH}
    */
   public Locale locale() {
-    return SupportedLocales.normalize(LocaleContextHolder.getLocale());
+    return fixed != null ? fixed : SupportedLocales.normalize(LocaleContextHolder.getLocale());
   }
 
   /**

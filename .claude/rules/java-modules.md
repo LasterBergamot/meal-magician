@@ -18,6 +18,8 @@ paths:
   constructor and never take an id from the model; its only write into another module is
   `PlanningService.applyDraft`, called when a member accepts a draft. Never put a display name or
   e-mail address into a prompt (`Pseudonyms`), and keep model calls outside database transactions.
+  Recipe files (D34, #201) reach the model as names only (`AssistantTools.recipeNames`: at most 5, one
+  line, 100 characters, quoted data); never a file id, a link or content, and `MealDocument` ignores them.
 - **`recipes`** (Phase 8, D34, #199) depends on `catalog`, `household`, `identity` and `shared`, and
   nothing depends on it (the arrow is `recipes -> catalog`). `RecipeService` is the public API; it
   implements `catalog.RecipeFileLookup` through `internal.CatalogRecipeLookup`, which exists only

@@ -66,7 +66,11 @@ class DevUiPageTest {
             "wand",
             "sparkles",
             "printer",
-            "share");
+            "share",
+            "book",
+            "file_text",
+            "table",
+            "image");
   }
 
   @Test

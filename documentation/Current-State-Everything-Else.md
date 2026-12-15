@@ -148,9 +148,12 @@ What exists in `main` today:
     and Docker/Compose, with minor and patch bumps of Gradle and Actions grouped in one PR each.
   - `release.yml` (#18, #51) is the release: a `plan` job decides whether and as which version
     (`scripts/next_release.sh`), then image in Artifact Registry, new Cloud Run revision, health
-    check, smoke test (`scripts/smoke.sh`, #58: public pages and security headers, no sign-in), tag, GitHub Release. It is the only workflow that can deploy or push a tag. It starts
+    check, smoke test (`scripts/smoke.sh`, #58: public pages and security headers, no sign-in), tag, GitHub Release. It is the only workflow that deploys or pushes a tag. It starts
     by itself when CI succeeds on `main` (not for docs/CI-only merges) and can still be run by hand. Details and the variables it needs:
     [[Hosting Setup]]. **v0.1.0** was released with it on 2026-11-01 and the service
   answers on its `run.app` URL (health 200, `/` redirects to the login page, Flyway applied the migrations on Neon).
+  - `image-check.yml` (#215) scans the live image on the 1st of every month and opens an issue for the
+    owner when security updates are missing (`scripts/image_check.sh` writes it). It never releases.
+    See "Monthly security check" in [[Hosting Setup]].
 
 Not yet confirmed: sign-in on a phone and scale to zero — see [[Roadmap: Everything Else]].

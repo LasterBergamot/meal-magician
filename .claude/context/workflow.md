@@ -147,7 +147,8 @@ so the owner sees the cost at a glance.
 ## CI
 
 `.github/workflows/`: `ci.yml` (checks `Lint & test`, `Migrations (Postgres)`, `E2E`),
-`docs-check.yml` (`Docs updated`, `scripts/check_docs_touched.sh`) and `wiki-sync.yml`. Reproduce
+`docs-check.yml` (`Docs updated`, `scripts/check_docs_touched.sh`), `wiki-sync.yml` and the monthly
+`image-check.yml` (#215). Reproduce
 a failure locally with the `task` target the job calls. Lint workflow edits with
 `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:latest` before pushing. When adding an
 action, pin it to a commit SHA with the version in a trailing comment (Dependabot keeps both

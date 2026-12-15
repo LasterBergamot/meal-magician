@@ -105,13 +105,15 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     cannot ask for another household (a test checks every tool's parameters and schema, and that
     each returns nothing when the data is in another household), and **no tool writes anything**.
     The tools are `recentWeeks` (up to 8 weeks), `searchMeals` (semantic, via the index, up to 15,
-    with tags and ingredients; the first call of a request syncs the index), `mealDetails` (up to
-    15), `householdPreferences` (liked, disliked and comments per member, from
+    each hit is the id, the name and `hasRecipe`; the first call of a request syncs the index),
+    `mealDetails` (up to 15, with tags, ingredients and the recipe file names, #201), `householdPreferences` (liked, disliked and comments per member, from
     `RatingService.recent`), `upcomingOccasions` (up to 90 days) and `currentDate` (with
     "Hungary, Central Europe" so the model can judge the season). Every limit is clamped.
   - **What is anonymised.** Members are "member 1", "member 2" ... (`Pseudonyms`, numbered by user
     id); a member who left is "a former member". A display name or an e-mail address is never put
     into a prompt or a tool result. What does go to Google: meal names, notes, tags, ingredients,
+    the **names** of a meal's recipe files (#201, D34: at most 5 per meal, one line, 100 characters,
+    quoted data; never a file id, a link or a file's content; the embedding text is unchanged),
     occasion names, dates, slot types, ratings and the **rating comments** and the member's request
     as typed (a member can write a name into those; the privacy note says so). All member text is
     data: the system prompt says so, the request and follow-ups are put into the prompt as quoted

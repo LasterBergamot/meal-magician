@@ -58,11 +58,21 @@ paths:
   `POST /language` (`lang=hu|en`, CSRF-protected, public; per user in the DB too, #79 and #83), never
   a GET link; the browser's `Accept-Language` is ignored on purpose. Brand names and `HU`/`EN` come from the bundles too.
 - **PWA (D5):** `manifest.webmanifest`, icons (`favicon.svg`, 192/512, maskable; `scripts/generate-icons.py` draws them), `sw.js` that only caches
-  static assets — no offline data, never cache HTML pages with user data. The manifest is served
+  static assets — no offline data, never cache HTML pages with user data. The one page it keeps is
+  `/starting` (next bullet). The manifest is served
   by `ManifestController` (Tomcat does not know `.webmanifest`). `sw.js` must never match `/share/`
   (D28; `PwaAssetsTest` checks). The install hint (#126) is `layout/_install_hint.jte` plus
   `static/js/install-hint.js` (loaded before Alpine); it binds plain properties only and keeps
   one `localStorage` key, `mm_install_dismissed`, in try/catch.
+- **"Starting up" page (#212):** `sw.js` shows its copy of `GET /starting` (`starting/page.jte`,
+  `static/js/starting.js`) when a page load gets no answer within 2 s, or a 5xx/429 **without our
+  `Content-Security-Policy` header** (that is Cloud Run's own error; the app's error pages carry the
+  header and are shown as they are). The page polls `/actuator/health` for at most 90 s, then reloads
+  the wanted address. Keep it free of person, household, CSRF token and cookies. It holds both
+  languages; `sw-register.js` notes the last one in `localStorage` (`mm_last_language`). `NEVER_STARTING`
+  excludes `/share/` and the sign-in round trip. **After changing the page, its script or its texts,
+  raise `CACHE` in `sw.js`**, and list every file it loads in `STARTING_FILES`. A GET must stay free of
+  side effects, because the address can be loaded twice. `StartingPageE2ETest` plays a sleeping server.
 - **Public share page (#129, D28):** `layout/bare.jte` is the frame of `GET /share/{token}`, for a
   visitor with no session. It has no manifest, no `sw-register`, no htmx, no CSRF `<meta>`, no
   language form, no household or person, a fixed light theme and `<meta name="robots">`; it loads
@@ -241,6 +251,14 @@ paths:
   checkbox `#plan-show-all` ("Show all meals") inside the `group/grid` wrapper shows them. CSS only;
   write the variant classes whole and keep a space before `@endif`, or Tailwind misses the class.
   A test or script must open the disclosure or tick the box before it uses a hidden slot's control.
+- **Recipe icon beside a meal's link (#200, D34), `meal/_recipe_link.jte`:** a planned meal and an
+  occasion menu line hold a link to the meal's own page or slot, and the book icon that opens the
+  recipe is a **sibling** of that link, never inside it (nested links are invalid HTML). The
+  row is `flex` with the meal link `flex-1 min-w-0` and the icon `h-11 w-11`, so a long name still
+  wraps. A library card shows only a `Recipe` badge, because the card's stretched link covers it.
+  The "No recipe" chip is `recipe=none` in the URL and a hidden input in `#meal-state`; it is a
+  filter on the found meals (`MealsPageFactory`), not a search field. `PlannedMeal` and `MenuLine`
+  carry the files as their last component, so a test that builds one passes `List.of()`.
 - **Week editing (#98):** the week's many slot controls share two page-level sheets: a `ui/_sheet`
   with an empty `trigger`, opened by a link with `x-data="sheetOpener"`, `data-sheet="<id>"` and
   `hx-get`/`hx-target` (the link also works without JavaScript). A confirm may open from a sheet,

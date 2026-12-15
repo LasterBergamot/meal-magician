@@ -42,7 +42,9 @@ class PlanPageModelsTest {
             .map(type ->
                 filled.contains(type)
                     ? new SlotGroup(
-                        date, type, List.of(new PlannedMeal(1, 2, "Alma", false, null, 0, 0)))
+                        date,
+                        type,
+                        List.of(new PlannedMeal(1, 2, "Alma", false, null, 0, 0, List.of())))
                     : empty(date, type))
             .toList());
   }
@@ -147,7 +149,9 @@ class PlanPageModelsTest {
     SlotGroup empty = empty(MONDAY, SlotType.LUNCH);
     SlotGroup filled =
         new SlotGroup(
-            MONDAY, SlotType.SNACK, List.of(new PlannedMeal(1, 2, "Alma", false, null, 0, 0)));
+            MONDAY,
+            SlotType.SNACK,
+            List.of(new PlannedMeal(1, 2, "Alma", false, null, 0, 0, List.of())));
     assertThat(SlotGroup.labelKeyOf(SlotType.SNACK)).isEqualTo("slot.snack");
     assertThat(empty.labelKey()).isEqualTo("slot.lunch");
     assertThat(empty.slotName()).isEqualTo("LUNCH");

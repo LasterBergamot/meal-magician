@@ -83,6 +83,36 @@ class MealPagesTest {
   }
 
   @Test
+  void aCardWithAFileShowsTheRecipeBadgeAndTheNoRecipeChipKeepsTheOthers() throws Exception {
+    MealView withFile = add("Lentil soup", "vegan");
+    add("Cabbage roll");
+    meals.addRecipe(
+        anna,
+        annasHome,
+        withFile.id(),
+        new RecipeFile("recipe-file-0001", "Soup.pdf", "application/pdf"));
+
+    String all =
+        asAnna(get("/meals"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(all).contains("Recept nélkül").contains("hx-get=\"/meals?recipe=none\"");
+    // One badge with the book icon, on the card of the meal that has a file.
+    assertThat(all.split("data-icon=\"book\"", -1)).hasSize(2);
+
+    String none =
+        asAnna(get("/meals").param("recipe", "none"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("name=\"recipe\" value=\"none\"")))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(none).contains("Cabbage roll").doesNotContain("Lentil soup").contains("vegan");
+  }
+
+  @Test
   void theListShowsMealsWithTagsAndTheQuickAddForms() throws Exception {
     add("Lentil soup", "vegan");
 

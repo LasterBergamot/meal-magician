@@ -47,7 +47,7 @@ after a server.
 | D2 | **Spring Boot 4.x, latest patch**, with the exact version pinned when scaffolding (check the latest release then) *(Amended 2026-10-31: pinned Boot 4.1.2, Modulith 2.1.2, JTE 3.2.4, Gradle 9.8.2; the newest Boot and Modulith releases were still RCs, so the latest stable ones were taken)*. **Gradle Kotlin DSL** with a version catalog (`gradle/libs.versions.toml`). | Decided |
 | D3 | **Modular monolith with Spring Modulith**: `ApplicationModules.verify()` runs in a test, modules talk through public APIs and application events, and module docs are generated. Worth it because the AI is added later as its own module. | Decided |
 | D4 | **UI: JTE + htmx + Alpine.js + Tailwind CSS.** JTE templates are precompiled and type-safe. htmx swaps in partial pages so the app feels like a single-page app. Alpine uses its **CSP build** and handles small client-side state. Tailwind runs through its **standalone CLI**, so there is no Node toolchain. Server-rendered, mobile-first, responsive. | Decided |
-| D5 | **PWA**: a manifest, icons and a minimal service worker so the app can be installed on a phone's home screen. **No offline mode.** The layout is responsive in a plain browser too; installing only adds the icon and full-screen mode. | Decided |
+| D5 | **PWA**: a manifest, icons and a minimal service worker so the app can be installed on a phone's home screen. **No offline mode.** The layout is responsive in a plain browser too; installing only adds the icon and full-screen mode. *(Amended 2026-12-15, #212, owner; was: the worker never keeps an HTML page. It now keeps exactly one, the "starting up" page, which is the same for everybody and holds no data. It is shown only while the app wakes up; there is still no offline mode.)* | Decided |
 | D6 | **Auth: Google sign-in through Spring Security's `oauth2Login` (OIDC)**, with no Supabase or Keycloak. **The allowlist lives in the DB** (`AllowedEmail`, with a source of ADMIN or INVITE) and is checked after sign-in. Anyone not on it gets 403 and no user row is created. `MM_ADMIN_EMAILS` (env) names the bootstrap instance admins, who manage the allowlist on a small admin page. Changing who has access never needs a redeploy. | Decided |
 | D7 | **Server-side sessions in Postgres (Spring Session JDBC)**, so a redeploy or the app waking from sleep doesn't sign anyone out. CSRF stays on, and htmx sends the token in a header. | Decided |
 | D8 | **One user can belong to many households.** Roles are OWNER and MEMBER, and the UI has a household switcher. Every query is scoped by household. Another household's data returns **404** (so its existence doesn't leak), and owner-only actions return **403** to members. | Decided |
@@ -377,6 +377,8 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
 - [ ] **6d Security hardening:** review the security headers and the CSP; rate limit on invite and join,
       per IP, using the address Cloud Run appends rather than the first one the client sends (D28); a
       request size limit.
+- [x] **6d Monthly security check of the live image (#215)** *(added 2026-12-15, owner)*: `image-check.yml`
+      scans what is live and opens an issue for the owner when a release would bring security fixes.
 - [ ] **6d Cost and cold starts (D17):** after a month of nightly backups and the assistant running, read
       the bill against the $5 budget and the cold-start times, then record whether to stay on the JVM or
       move to native. **Owner:** read the bill.
@@ -385,7 +387,7 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
   - [x] Use only the JVM's fast compiler (#210)
   - [x] Wake the database while Spring is still loading (#211)
   - [ ] Measure at least 5 cold starts after the release and record them on #210 and #211
-  - [ ] Show a "starting up" page while the app wakes (#212; amends D5's rule that `sw.js` never caches HTML)
+  - [x] Show a "starting up" page while the app wakes (#212; amends D5)
 
 ### Phase 7 — AI assistant (`M3 – Assistant`, epic #8)
 *Built as stage 6b, before the backups (#62) and the repo audit (amended 2026-11-03; amended 2026-11-04,
@@ -877,3 +879,5 @@ meal-magician/
 | 2026-12-15 | **Ubuntu security updates in the image** (PR #209, owner approved). The Trivy gate failed on `main` (CVE-2026-136270, glibc) and held back the release of #189; the newest base image had no fix yet. The runtime stage now runs `apt-get upgrade`, and CI passes the date so that its layer cache redoes the step daily. | #189, #209 |
 | 2026-12-15 | **Recipe files on meals, backend** (#198, PR #208, one `sonnet` high subagent, Flyway V16). `meal_recipe` and `recipe_folder`, up to 10 files per meal, and the contracts for #199 to #204. Adding or removing a file raises the meal's version with `PESSIMISTIC_FORCE_INCREMENT`: the optimistic mode in the brief raises it only at commit, so the next save looked stale. The #197 trial ran against the owner's real folder, at their request, and confirmed the access method. | #197, #198, #208 |
 | 2026-12-15 | **Shorter cold starts** (#210, #211, PR #213). The owner found the app slow to open next to their other app. Measured on v1.0.12: 16 s in the median over 20 cold starts, about 3 s of it waiting for Neon. The JVM now uses only its fast compiler, and `DatabaseWakeUp` wakes the database while Spring loads. In the image on one CPU the start went from 7.9 s to 4.2 s; the effect on Cloud Run is still to be measured. A "starting up" page is planned as #212. | #210, #211, #212, #213 |
+| 2026-12-15 | **"Starting up" page** (#212, PR #214). The service worker keeps one page without any data and shows it while the app wakes up; the wanted page then opens by itself. Amends D5. Browser tests play a sleeping server. The owner's check on a real phone is open. | #212, #214 |
+| 2026-12-15 | **Monthly security check of the live image** (#215, PR #217, owner's idea). Scans what is live on the 1st of each month and opens an issue for the owner when a fix exists; it never releases by itself. An issue, not a pull request, because the updates are installed at build time and there is nothing to change in the code. | #209, #215, #217 |

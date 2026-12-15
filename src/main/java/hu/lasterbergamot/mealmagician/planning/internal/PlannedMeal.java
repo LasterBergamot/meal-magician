@@ -1,5 +1,8 @@
 package hu.lasterbergamot.mealmagician.planning.internal;
 
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
+import java.util.List;
+
 /**
  * A meal planned in one slot, as the week page prints it: the planner's slot joined with the meal's
  * name from the library.
@@ -11,6 +14,8 @@ package hu.lasterbergamot.mealmagician.planning.internal;
  * @param note the slot's note, or {@code null} when there is none
  * @param position the place inside its date and slot type, counted from 0
  * @param version the slot's optimistic-lock version, which an edit sends back
+ * @param recipes the meal's recipe files, for the book icon beside the meal; empty when it has
+ *     none, never {@code null}
  */
 public record PlannedMeal(
     long slotId,
@@ -19,4 +24,5 @@ public record PlannedMeal(
     boolean archived,
     String note,
     int position,
-    long version) {}
+    long version,
+    List<RecipeFile> recipes) {}

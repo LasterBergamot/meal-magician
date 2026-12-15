@@ -102,6 +102,46 @@ class PwaAssetsTest {
   }
 
   @Test
+  void everyFileTheStartingPageNeedsIsKeptWhenTheWorkerIsInstalled() throws Exception {
+    String worker = mvc.perform(get("/sw.js")).andReturn().getResponse().getContentAsString();
+    String page = mvc.perform(get("/starting")).andReturn().getResponse().getContentAsString();
+
+    Matcher list = Pattern.compile("STARTING_FILES = \\[([^\\]]+)];").matcher(worker);
+    assertThat(list.find()).as("STARTING_FILES in sw.js").isTrue();
+    Matcher used = Pattern.compile("(?:href|src)=\"(/[^\"]+)\"").matcher(page);
+    List<String> files = new ArrayList<>();
+    while (used.find()) {
+      files.add(used.group(1));
+    }
+    // One missing file and the page would ask the sleeping server for it.
+    assertThat(files).isNotEmpty().allSatisfy(file -> assertThat(list.group(1)).contains(file));
+    for (String file : files) {
+      mvc.perform(get(file)).andExpect(status().isOk());
+    }
+  }
+
+  @Test
+  void theStartingPageNeverReplacesAShareLinkOrTheSignInRoundTrip() throws Exception {
+    String worker = mvc.perform(get("/sw.js")).andReturn().getResponse().getContentAsString();
+
+    Matcher declaration = Pattern.compile("NEVER_STARTING = /(.+)/;").matcher(worker);
+    assertThat(declaration.find()).as("NEVER_STARTING regex in sw.js").isTrue();
+    Pattern never = Pattern.compile(declaration.group(1).replace("\\/", "/"));
+    for (String path :
+        List.of(
+            "/share/abc",
+            "/oauth2/authorization/google",
+            "/login/oauth2/code/google",
+            "/actuator/health",
+            "/starting")) {
+      assertThat(never.matcher(path).find()).as(path).isTrue();
+    }
+    for (String path : List.of("/", "/login", "/plan", "/plan/share", "/meals/7", "/shared")) {
+      assertThat(never.matcher(path).find()).as(path).isFalse();
+    }
+  }
+
+  @Test
   void installHintScriptIsServed() throws Exception {
     mvc.perform(get("/js/install-hint.js")).andExpect(status().isOk());
   }
