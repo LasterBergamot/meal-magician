@@ -16,7 +16,7 @@ a person presses a button.
 |---|---|
 | Plan page, "Suggest my week" | A draft for the week, as a list of meals per day and slot. You can remove items, ask for changes ("less meat", "Thursday is busy"), then **Accept** (fill the empty slots, or replace the week after a confirm) or **Discard**. |
 | Plan page, meal picker, "Ask the wizard for ideas" | Up to three library meals or recipes for that one slot. Choosing one plans it. |
-| Wizard tab (`/assistant`) | A chat about food, ingredients, the season in Hungary, menus and your own history. It politely declines anything else. The conversation lives in your browser session only. |
+| Wizard tab (`/assistant`) | A chat about food, ingredients, the season in Hungary, menus and your own history. It politely declines anything else. The conversation lives in your browser session only, separately for each household you are in. |
 | An occasion's page, "Menüjavaslat" | Up to six library meals, six recipes and three new ideas for the occasion's menu, based on earlier occasions of the same kind. |
 | The meal form, "Fill in from the recipe" | Ingredients and tags from one linked recipe file, put into the form for you to check. Nothing is kept until you save the meal. |
 

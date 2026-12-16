@@ -10,17 +10,20 @@ import org.springframework.mock.web.MockHttpSession;
 
 class ChatSessionTest {
 
+  private static final long HOME = 1L;
+  private static final long OTHER = 2L;
+
   @Test
   void aNewSessionHasNoConversation() {
-    assertThat(ChatSession.read(new MockHttpSession())).isEmpty();
+    assertThat(ChatSession.read(new MockHttpSession(), HOME)).isEmpty();
   }
 
   @Test
   void aValueOfAnotherTypeUnderTheAttributeIsNoConversation() {
     var session = new MockHttpSession();
-    session.setAttribute(ChatSession.ATTRIBUTE, "not a list");
+    session.setAttribute(ChatSession.attribute(HOME), "not a list");
 
-    assertThat(ChatSession.read(session)).isEmpty();
+    assertThat(ChatSession.read(session, HOME)).isEmpty();
   }
 
   @Test
@@ -29,18 +32,18 @@ class ChatSessionTest {
     List<Object> mixed = new ArrayList<>();
     mixed.add("stray");
     mixed.add(ChatTurn.user("kept"));
-    session.setAttribute(ChatSession.ATTRIBUTE, mixed);
+    session.setAttribute(ChatSession.attribute(HOME), mixed);
 
-    assertThat(ChatSession.read(session)).containsExactly(ChatTurn.user("kept"));
+    assertThat(ChatSession.read(session, HOME)).containsExactly(ChatTurn.user("kept"));
   }
 
   @Test
   void aQuestionAndItsAnswerAreAppendedInOrder() {
     var session = new MockHttpSession();
 
-    ChatSession.append(session, ChatTurn.user("egy"), ChatTurn.assistant("kettő"));
+    ChatSession.append(session, HOME, ChatTurn.user("egy"), ChatTurn.assistant("kettő"));
 
-    assertThat(ChatSession.read(session))
+    assertThat(ChatSession.read(session, HOME))
         .containsExactly(ChatTurn.user("egy"), ChatTurn.assistant("kettő"));
   }
 
@@ -48,10 +51,10 @@ class ChatSessionTest {
   void theConversationKeepsOnlyTheLastTwentyTurns() {
     var session = new MockHttpSession();
     for (int i = 1; i <= 12; i++) {
-      ChatSession.append(session, ChatTurn.user("q" + i), ChatTurn.assistant("a" + i));
+      ChatSession.append(session, HOME, ChatTurn.user("q" + i), ChatTurn.assistant("a" + i));
     }
 
-    List<ChatTurn> turns = ChatSession.read(session);
+    List<ChatTurn> turns = ChatSession.read(session, HOME);
     assertThat(turns).hasSize(ChatSession.MAX_TURNS);
     assertThat(turns.getFirst()).isEqualTo(ChatTurn.user("q3"));
     assertThat(turns.getLast()).isEqualTo(ChatTurn.assistant("a12"));
@@ -60,11 +63,26 @@ class ChatSessionTest {
   @Test
   void clearingForgetsEverything() {
     var session = new MockHttpSession();
-    ChatSession.append(session, ChatTurn.user("x"), ChatTurn.assistant("y"));
+    ChatSession.append(session, HOME, ChatTurn.user("x"), ChatTurn.assistant("y"));
 
-    ChatSession.clear(session);
+    ChatSession.clear(session, HOME);
 
-    assertThat(ChatSession.read(session)).isEmpty();
+    assertThat(ChatSession.read(session, HOME)).isEmpty();
+  }
+
+  @Test
+  void eachHouseholdHasItsOwnConversation() {
+    var session = new MockHttpSession();
+    ChatSession.append(session, HOME, ChatTurn.user("home"), ChatTurn.assistant("h"));
+
+    assertThat(ChatSession.read(session, OTHER)).isEmpty();
+
+    ChatSession.append(session, OTHER, ChatTurn.user("other"), ChatTurn.assistant("o"));
+    ChatSession.clear(session, HOME);
+
+    assertThat(ChatSession.read(session, HOME)).isEmpty();
+    assertThat(ChatSession.read(session, OTHER))
+        .containsExactly(ChatTurn.user("other"), ChatTurn.assistant("o"));
   }
 
   @Test

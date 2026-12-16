@@ -25,8 +25,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * The Wizard's chat page (#161, Appendix D.6): the page itself, one message at a time, and "New
- * conversation". The conversation is kept in the signed-in session ({@link ChatSession}) and never
- * in a table.
+ * conversation". The conversation is kept in the signed-in session ({@link ChatSession}), one per
+ * household, and never in a table.
  *
  * <p>Rules shared by the routes:
  *
@@ -59,7 +59,7 @@ class ChatController {
   }
 
   /**
-   * The chat page with the conversation so far.
+   * The chat page with the household's conversation so far.
    *
    * @param household the household of the request (a person in none gets 404)
    * @param session the signed-in session, which holds the conversation
@@ -68,7 +68,7 @@ class ChatController {
    */
   @GetMapping
   String page(CurrentHousehold household, HttpSession session, Model model) {
-    model.addAttribute("bubbles", ChatBubble.of(ChatSession.read(session)));
+    model.addAttribute("bubbles", ChatBubble.of(ChatSession.read(session, household.id())));
     return "assistant/chat";
   }
 
@@ -104,8 +104,13 @@ class ChatController {
     boolean emptyGone = false;
     try {
       String answer =
-          assistant.chat(user.userId(), household.id(), locale(), ChatSession.read(session), typed);
-      ChatSession.append(session, ChatTurn.user(typed), ChatTurn.assistant(answer));
+          assistant.chat(
+              user.userId(),
+              household.id(),
+              locale(),
+              ChatSession.read(session, household.id()),
+              typed);
+      ChatSession.append(session, household.id(), ChatTurn.user(typed), ChatTurn.assistant(answer));
       bubbles = ChatBubble.of(List.of(ChatTurn.user(typed), ChatTurn.assistant(answer)));
       emptyGone = true;
       typed = "";
@@ -128,16 +133,18 @@ class ChatController {
   }
 
   /**
-   * "New conversation": forgets the turns of this session. The answer is the empty state, which
-   * replaces the thread's content; there is no confirmation, because nothing is stored anyway.
+   * "New conversation": forgets the current household's turns in this session. The answer is the
+   * empty state, which replaces the thread's content; there is no confirmation, because nothing is
+   * stored anyway.
    *
+   * @param household the household of the request (a person in none gets 404)
    * @param session the signed-in session
    * @param model receives the empty state's flag
    * @return the empty state, as an out-of-band swap
    */
   @PostMapping("/chat/reset")
-  String reset(HttpSession session, Model model) {
-    ChatSession.clear(session);
+  String reset(CurrentHousehold household, HttpSession session, Model model) {
+    ChatSession.clear(session, household.id());
     model.addAttribute("shown", true);
     return "assistant/_chat_empty";
   }
