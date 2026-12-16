@@ -60,6 +60,8 @@ class ReleasePlanScriptTest {
   void documentationAndCiOnlyChangesAreNotDeployed() throws Exception {
     commit("README.md", "docs");
     commit(".github/workflows/ci.yml", "ci");
+    commit("apm.yml", "skills");
+    commit("apm.lock.yaml", "skills lock");
     commit("documentation/Setup.md", "wiki");
 
     assertThat(plan("workflow_run", "", "", "patch")).containsEntry("release", "false");

@@ -66,7 +66,7 @@ Explore and Plan subagents load neither this file nor the rules: put the rule fi
 - **Tenant safety:** every query on household data is scoped by the current household; another
   household's data returns 404, owner-only actions return 403.
 - **No hard-coded UI text:** every user-visible string goes through `messages_hu/en.properties`.
-- The generic skills and the `convention-reviewer` agent come from `ai-common` (pinned in
+- The generic skills and agents come from `ai-common` (pinned in
   `apm.yml`). Never edit them here: change the values in `.claude/context/`, or change the
   skill in `ai-common` and bump the tag.
 - **Coordinated work (D25):** plan with `opus` (high) and put a full `## Execution` brief in each

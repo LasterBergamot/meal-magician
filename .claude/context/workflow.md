@@ -82,8 +82,8 @@ Postgres URL is missing, and, with `MM_AI_ENABLED=true`, when an `AI_*` setting 
 - **Models and effort for subagent work:** see the next section (PLAN.md D25).
 - **Releases (#51):** merging code to `main` releases it: `release.yml` starts when CI succeeds on
   `main`, takes the next patch version (`release:minor` / `release:major` on the PR raise the
-  other parts) and skips merges that change only Markdown, `documentation/`, `.claude/` or
-  `.github/`. A manual run (Actions → Release → Run workflow, or `gh workflow run release.yml -f
+  other parts) and skips merges that change only Markdown, `documentation/`, `.claude/`,
+  `.github/` or the two APM files. A manual run (Actions → Release → Run workflow, or `gh workflow run release.yml -f
   version=0.2.0` / `-f bump=minor`; the version has no `v`) is the fallback, for example to
   redeploy. It runs only on `main`, refuses a version whose tag exists or a commit
   where CI is not green, bumps `version` in `build.gradle.kts` on a detached commit (`main` is
@@ -152,7 +152,8 @@ so the owner sees the cost at a glance.
 a failure locally with the `task` target the job calls. Lint workflow edits with
 `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:latest` before pushing. When adding an
 action, pin it to a commit SHA with the version in a trailing comment (Dependabot keeps both
-current). Dependabot is configured in `.github/dependabot.yml`.
+current). Dependabot is configured in `.github/dependabot.yml`. `Lint & test` also checks that the
+installed skills match `apm.yml` and `apm.lock.yaml` (`claude-code.md`).
 
 Runners are ephemeral, so `ci.yml` caches what is slow to fetch: the E2E image build uses a
 BuildKit `type=gha` layer cache (`docker/build-push-action`, then `task test-e2e:run` and the Trivy

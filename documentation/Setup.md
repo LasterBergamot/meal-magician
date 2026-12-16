@@ -45,10 +45,10 @@ Dockerfile's `RUN --mount` with `the --mount option requires BuildKit`.
 ls .claude/skills
 ```
 
-**Expected:** `create-pr new-issue repo-audit setup-project triage-dependabot update-documentation`.
+**Expected:** `close-out create-pr new-issue repo-audit setup-project triage-dependabot update-documentation`.
 
 **If not:** the deployed copies are committed; check out a clean tree. Only maintainers updating
-them need `GITHUB_APM_PAT=$(gh auth token) apm install`.
+them need the APM CLI (`apm install --force`).
 
 ## 3. Install dependencies
 

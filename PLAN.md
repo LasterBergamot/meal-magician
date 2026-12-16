@@ -364,12 +364,22 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
       request: the assistant should suggest seasonal meals and ingredients; was in "Later ideas")*. See D31.
       Done before the assistant, because the assistant reads ingredients.
 - [ ] **6b AI assistant:** Phase 7 below (#157–#162), built after 6b-0 *(amended 2026-11-04; was: after 6a and 6b-0)*.
-- [ ] **6c `repo-audit`** *(run 2026-12-16; the docs fixes are in, the issues are being filed. The tag race is
-      already fixed by `NameWriter`, and the rating limit is documented.)*: run the skill on the whole repo and reconcile its findings with the issues and
+- [x] **6c `repo-audit`** *(run 2026-12-16, PR #237 and issues #238 to #254. The tag race is already
+      fixed by `NameWriter`, and the rating limit is documented.)*: run the skill on the whole repo and reconcile its findings with the issues and
       the board. Known gaps for it to check: the rating history limit (accepted by the owner, check it is
       documented), the `share.limit` message that hard-codes "10", the tag race in B2 (two people creating
       the same new tag at once), and the per-IP limiter that is still to come. **Owner:** approve filing
-      issues outside this plan (`CLAUDE.md`).
+      issues outside this plan (`CLAUDE.md`). *(Approved 2026-12-16.)* What it found, the first group first:
+  - [ ] #240 one chat history per household
+  - [ ] #241 every meal edit raises the version, and adding a recipe twice is harmless
+  - [ ] #238 a follow-up must not overwrite another member's changes to the draft
+  - [ ] #239 the spend cap holds for failed, repeated and parallel calls (after #238)
+  - [ ] #242 the deploy sign-in accepts only workflows on `main` (Google Cloud: the owner's OK first)
+  - [x] #254 adopt the next ai-common release, with updates from Dependabot
+  - [ ] Later: #243 shortcut owner, #244 check a release before it gets traffic, #245 error alert and old
+        images, #246 module directions, #247 dates and long text, #248 withdraw a rating, #249 week page
+        queries, #250 assistant controllers (after #238 and #239), #251 service worker cache name, #252
+        readability, #253 browser test helper and screenshots
 - [ ] **6d GDPR basics:** export my data as a file, delete my account, and a privacy note page.
       **Decisions for the owner:** what deleting a member does to shared content (meals stay, while the
       person's name, email and ratings go, as they already do for former members). A deleted account
@@ -911,3 +921,4 @@ meal-magician/
 | 2026-12-16 | **The chat opens a recipe** (#231 part B, PR #235, no migration). Asked what a certain recipe needs, the wizard finds the file, opens it (at most two per message) and answers from it. Drafts, slot ideas and menus still never open a file. | D32, D34, #231 |
 | 2026-12-16 | **The old web-link column is gone** (#206, PR #236, Flyway V18). The owner checked first that it was empty. The owner also tried a week plan with recipes from the folder and "Fill in from the recipe" on the live app, and both work. The paid eval (#162), the backups (#62) and the security hardening (6d) wait for now, at the owner's wish. | D13, D34, #206 |
 | 2026-12-16 | **Repo audit: the docs match the app again** (6c). The audit of v1.0.33 found no P0 and no household data leak in the code it read. This step corrects the docs: backups are described as planned instead of running, v1.0.0 as released, and D31 to D33 say what is live. The findings become issues next. The owner keeps the backups postponed. | D31, D32, D33, #62, #154 |
+| 2026-12-16 | **New versions of the shared Claude Code skills arrive by themselves** (#254). The skills move from `ai-common` `workflow` 0.1.1 to 0.7.1, with an umbrella audit, `close-out` and two more agents. Dependabot proposes new versions, and `Lint & test` fails while the installed files don't match. A merge that changes only the skills doesn't release the app. | #254 |

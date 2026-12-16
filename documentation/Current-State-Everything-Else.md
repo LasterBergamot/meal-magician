@@ -3,10 +3,11 @@
 What exists in `main` today:
 
 - **Claude Code setup:** router `CLAUDE.md`, `.claude/context/` (workflow, PR checklist, issues,
-  docs map, audit, claude-code), path-scoped `.claude/rules/`, `.claude/settings.json`.
-- **Shared skills** from `ai-common` `workflow#v0.1.1` via APM (`apm.yml`, `apm.lock.yaml`):
-  `create-pr`, `new-issue`, `repo-audit`, `setup-project`, `triage-dependabot`,
-  `update-documentation`, and the `convention-reviewer` agent.
+  docs map, audit, UI review, claude-code), path-scoped `.claude/rules/`, `.claude/settings.json`.
+- **Shared skills** from `ai-common` via APM (`apm.yml` pins the version, `apm.lock.yaml` records it):
+  `close-out`, `create-pr`, `new-issue`, `repo-audit`, `setup-project`, `triage-dependabot`,
+  `update-documentation`, and the agents `convention-reviewer`, `issue-planner` and `ui-reviewer`.
+  The installed copies are committed. CI fails when they don't match the pinned version (#254).
 - **Docs:** `README.md`, `PLAN.md`, this wiki source in `documentation/`, the PR template.
 - **GitHub:** public repo `LasterBergamot/meal-magician`. `main` is protected (PRs required,
   no force-push, and the checks `Lint & test`, `Migrations (Postgres)`, `E2E` and `Docs updated`
@@ -144,8 +145,10 @@ What exists in `main` today:
     into the wiki page "Current State: Backend", which is what `[[wiki links]]` expect. The
     wiki is overwritten each time, so never edit it by hand. The wiki's git repo exists only
     after the first page is created in the web UI.
-  - `.github/dependabot.yml` opens weekly update PRs against `main` for Gradle, GitHub Actions
-    and Docker/Compose, with minor and patch bumps of Gradle and Actions grouped in one PR each.
+  - `.github/dependabot.yml` opens weekly update PRs against `main` for Gradle, GitHub Actions,
+    Docker/Compose and the shared skills (APM), with minor and patch bumps of Gradle and Actions
+    grouped in one PR each. An APM PR needs `apm install --force` on its branch, because Dependabot
+    doesn't update the installed skills.
   - `release.yml` (#18, #51) is the release: a `plan` job decides whether and as which version
     (`scripts/next_release.sh`), then image in Artifact Registry, new Cloud Run revision, health
     check, smoke test (`scripts/smoke.sh`, #58: public pages and security headers, no sign-in), tag, GitHub Release. It is the only workflow that deploys or pushes a tag. It starts

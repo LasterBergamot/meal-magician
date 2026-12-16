@@ -19,6 +19,11 @@ The skill holds the procedure; this file holds the project's values.
   Issues done by hand need no `## Execution`.
 - Audit-made issues end with `_Found in the <Mon YYYY> repository audit._`
 
+## Execution brief
+
+Read by the `issue-planner` agent. The ten points and the model table are in `workflow.md`, "Models
+and effort for coordinated work". Use them instead of the agent's default format.
+
 ## Labels
 
 - Exactly one `type:*`: bug, feature, chore, docs, security, epic.
