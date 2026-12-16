@@ -201,11 +201,12 @@ class PromptBuilderTest {
   }
 
   @Test
-  void theChatPromptMayNameRecipeFilesButCannotOpenThem() {
+  void theChatPromptMayNameRecipeFilesAndOpensOneOnlyWhenAskedAboutIt() {
     assertThat(builder.chatSystemPrompt(Locale.ENGLISH, "POLICY"))
         .contains("hasRecipe")
         .contains("prefer one with a recipe only when the choices are otherwise equal")
-        .contains("You may name a meal's recipe files; you cannot open them or say what is in them")
+        .contains("You may name a meal's recipe files.")
+        .contains("Open no file for any other question, and never guess")
         .contains("recipe file names included");
   }
 }

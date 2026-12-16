@@ -112,6 +112,43 @@ class RecipeReaderTest {
   }
 
   @Test
+  void forTheChatATextIsReturnedAsItIsAndCutWithoutAskingTheModel() {
+    assertThat(reader.text(1, 2, FILE)).isEqualTo("Paprika, paradicsom");
+
+    when(recipes.read(1, 2, FILE))
+        .thenReturn(new RecipeContent.Text("x".repeat(RecipeReader.TEXT_MAX) + "END"));
+    assertThat(reader.text(1, 2, FILE)).hasSize(RecipeReader.TEXT_MAX);
+    verify(gateway, never()).complete(anyLong(), any());
+  }
+
+  @Test
+  void forTheChatAPhotoIsWrittenDownInACallWithoutTools() {
+    when(recipes.read(1, 2, FILE))
+        .thenReturn(new RecipeContent.Binary(new byte[] {1, 2, 3}, "image/png"));
+    answer(" 2 tojás\n");
+
+    assertThat(reader.text(1, 2, FILE)).isEqualTo("2 tojás");
+
+    Prompt prompt = sent();
+    assertThat(prompt.getInstructions().get(0).getText())
+        .isEqualTo(PromptBuilder.TRANSCRIPT_PROMPT);
+    assertThat(((UserMessage) prompt.getInstructions().get(1)).getMedia()).hasSize(1);
+    assertThat(((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks()).isNullOrEmpty();
+  }
+
+  @Test
+  void forTheChatAPhotoWithoutARecipeIsUnreadable() {
+    when(recipes.read(1, 2, FILE))
+        .thenReturn(new RecipeContent.Binary(new byte[] {1}, "image/png"));
+    answer("  ");
+
+    assertThatThrownBy(() -> reader.text(1, 2, FILE))
+        .isInstanceOfSatisfying(
+            RecipeUnreadableException.class,
+            refused -> assertThat(refused.reason()).isEqualTo(RecipeContent.Reason.DAMAGED));
+  }
+
+  @Test
   void theAnswerIsCleanedAndCut() {
     String many = "\"hozzávaló %d\",".repeat(40).formatted(numbers(40));
     answer("{\"ingredients\":[\" <b>só</b>  \\n bors \"," + many + "null,\"\"],\"tags\":null}");

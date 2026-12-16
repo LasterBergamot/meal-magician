@@ -166,6 +166,12 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     the recipe in one call **without tools**, with the household's own tags to prefer, and cleans the answer
     with the limits of draft ideas. `AssistantRecipeController` serves `/assistant/recipes/entry` (204 while
     the assistant or the recipes are off) and `/assistant/recipes/read`. Nothing is stored.
+  - **The chat opens a recipe (#231).** `readRecipe` (`RecipeReadTool`) is offered to the chat only. It takes
+    the code `searchRecipes` gave the file in the same request (every hit has one now, also a file with a
+    meal) and opens at most two files per message. A text goes back as it is, up to 30,000 characters; a PDF
+    or a photo is first written down by the model in a call of its own without tools
+    (`PromptBuilder.TRANSCRIPT_PROMPT`), because a tool can only answer with text. Every failure is a status,
+    so the model can say what it could not read.
   - **Making the meal.** `RecipeMeals` looks the file up in the household's folder **before** the
     transaction (Drive may be slow) and creates the meal (name, file, nothing guessed) inside it, or takes
     the meal that uses the file by now. `addIdeaToLibrary`, `accept`, `planRecipe` and `addMenuRecipe` use

@@ -24,8 +24,8 @@ paths:
   `RecipeTools.searchRecipes` (#229) adds names from the whole recipe folder, under the same rules; it is
   offered only while `RecipeService.enabled()`, and a failed Drive is a `Status`, never an empty result.
   The model names a file by a `RecipeCodes` code that only counts in the request that handed it out.
-  `RecipeReader` is the only class that sends a file's content to the model (#231): one file, on a person's
-  request, in a call without tools. `RecipeMeals` makes the meal of a suggested file, only when a member says yes: look the file up first
+  `RecipeReader` is the only class that gets a file's content for the model (#231): one file, on a person's
+  request, and its own calls carry no tools. `RecipeReadTool` gives the chat (only the chat) that text. `RecipeMeals` makes the meal of a suggested file, only when a member says yes: look the file up first
   (`lookUp`, outside any transaction), then write (`mealFor`, inside the caller's).
 - **`recipes`** (Phase 8, D34, #199) depends on `catalog`, `household`, `identity` and `shared`, and
   only `assistant` depends on it (the arrows are `assistant -> recipes -> catalog`). `RecipeService` is the public API; it

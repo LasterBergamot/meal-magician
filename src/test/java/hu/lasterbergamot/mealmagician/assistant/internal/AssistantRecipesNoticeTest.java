@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class AssistantRecipesNoticeTest {
 
-  private static final String FILE_NAMES = "A receptmappában lévő fájlok nevét is láthatja.";
+  private static final String FILE_NAMES = "A receptmappában lévő fájlok nevét is láthatja";
 
   @Autowired private MockMvc mvc;
   @Autowired private HouseholdService households;
