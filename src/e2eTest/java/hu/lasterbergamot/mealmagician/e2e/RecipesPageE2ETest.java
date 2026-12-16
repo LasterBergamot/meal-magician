@@ -141,7 +141,9 @@ class RecipesPageE2ETest {
     assertThat(page.locator(RESULTS + " h2:has-text('Lecsó')").count()).isZero();
     page.navigate(BASE_URL + "/recipes");
     Locator lecso = page.locator(RESULTS + " li:has(h2:has-text('Lecsó'))");
-    assertThat(lecso.locator("a[href^='/meals/']").textContent()).contains("Lecsó");
+    // The row also has the "make a meal" link, /meals/new?recipe=..., which is not a linked meal.
+    assertThat(lecso.locator("a[href^='/meals/']:not([href^='/meals/new'])").textContent())
+        .contains("Lecsó");
     shot(page, device, "linked");
 
     assertThat(
