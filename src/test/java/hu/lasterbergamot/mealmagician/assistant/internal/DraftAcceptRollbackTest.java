@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Accepting is one transaction: if the plan refuses the draft, the claim that closed it is rolled
@@ -48,8 +49,11 @@ class DraftAcceptRollbackTest {
         DraftItemRepository items,
         MealService meals,
         PlanningService planning,
-        HouseholdService households) {
-      return new DraftService(store, drafts, items, null, meals, planning, households);
+        HouseholdService households,
+        RecipeMeals recipeMeals,
+        TransactionTemplate transaction) {
+      return new DraftService(
+          store, drafts, items, null, meals, planning, households, recipeMeals, transaction);
     }
   }
 

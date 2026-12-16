@@ -203,6 +203,8 @@ public final class TenantEndpoints {
               POST, "/assistant/drafts/{id}/discard", w -> Map.of("id", w.homeDraftId())),
           TenantEndpoint.forMembers(GET, "/assistant/slot", w -> NONE),
           TenantEndpoint.forMembers(POST, "/assistant/slot", w -> NONE),
+          // choosing a suggested recipe (#229) makes its meal; the file must be in the own folder
+          TenantEndpoint.forMembers(POST, "/assistant/slot/recipe", w -> NONE),
           // the chat (#161): every member may ask; the messages live in the session, not a table.
           // "New conversation" takes no household, so it is not registered.
           TenantEndpoint.forMembers(GET, "/assistant", w -> NONE),
@@ -219,6 +221,10 @@ public final class TenantEndpoints {
           TenantEndpoint.forMembers(
               POST,
               "/assistant/occasions/{occasionId}/ideas",
+              w -> Map.of("occasionId", w.homeOccasionId())),
+          TenantEndpoint.forMembers(
+              POST,
+              "/assistant/occasions/{occasionId}/recipes",
               w -> Map.of("occasionId", w.homeOccasionId())),
           // the recipe picker's list (#199): every member may search the household's recipe folder
           TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE),

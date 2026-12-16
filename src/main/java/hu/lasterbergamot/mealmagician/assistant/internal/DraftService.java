@@ -12,6 +12,7 @@ import hu.lasterbergamot.mealmagician.catalog.MealDetails;
 import hu.lasterbergamot.mealmagician.catalog.MealSearch;
 import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.MealView;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.planning.CopyMode;
 import hu.lasterbergamot.mealmagician.planning.DraftSlot;
@@ -26,10 +27,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,7 +49,9 @@ import tools.jackson.databind.json.JsonMapper;
  * #draftWeek} and {@link #refine} talk to the model first (it can take many seconds) and then store
  * the result in a short transaction ({@link DraftStore}). Everything that does not call the model
  * is one transaction. {@link #accept} deliberately runs the claim and the plan write together, so a
- * refused write (a week that changed, an archived meal) leaves the draft open.
+ * refused write (a week that changed, an archived meal) leaves the draft open. Where a suggested
+ * recipe needs a meal (#229), the recipe folder is asked <em>before</em> that transaction starts,
+ * because Google Drive may take seconds to answer.
  */
 @Service
 @ConditionalOnProperty(prefix = "mm.ai", name = "enabled", havingValue = "true")
@@ -68,6 +73,8 @@ public class DraftService {
   private final MealService meals;
   private final PlanningService planning;
   private final HouseholdService households;
+  private final RecipeMeals recipeMeals;
+  private final TransactionTemplate transaction;
 
   /**
    * Creates the service.
@@ -79,6 +86,8 @@ public class DraftService {
    * @param meals the catalog's public service
    * @param planning the planner's public service, whose {@code applyDraft} writes the plan
    * @param households does the membership check
+   * @param recipeMeals makes the meals of suggested recipe files
+   * @param transaction runs the writes that follow a look into the recipe folder
    */
   public DraftService(
       DraftStore store,
@@ -87,7 +96,9 @@ public class DraftService {
       DraftGenerator generator,
       MealService meals,
       PlanningService planning,
-      HouseholdService households) {
+      HouseholdService households,
+      RecipeMeals recipeMeals,
+      TransactionTemplate transaction) {
     this.store = store;
     this.drafts = drafts;
     this.items = items;
@@ -95,6 +106,8 @@ public class DraftService {
     this.meals = meals;
     this.planning = planning;
     this.households = households;
+    this.recipeMeals = recipeMeals;
+    this.transaction = transaction;
   }
 
   /**
@@ -139,8 +152,8 @@ public class DraftService {
   }
 
   /**
-   * Suggests up to three library meals for one slot. Nothing is stored: the suggestions are only
-   * shown, and planning one goes through the planner's normal "add to slot" route.
+   * Suggests up to three library meals or recipes for one slot. Nothing is stored: the suggestions
+   * are only shown, and planning one goes through the planner's normal "add to slot" route.
    *
    * @param userId the {@code app_user} id of the person asking
    * @param householdId the household
@@ -160,6 +173,25 @@ public class DraftService {
       long userId, long householdId, Locale locale, LocalDate date, SlotType slotType) {
     households.require(householdId, userId);
     return generator.suggestSlot(userId, householdId, locale, date, slotType);
+  }
+
+  /**
+   * Makes the meal of a suggested recipe and puts it into a slot in one step (#229).
+   *
+   * @param userId the {@code app_user} id of the person who chose it
+   * @param householdId the household
+   * @param date the day of the slot
+   * @param slotType the slot type
+   * @param fileId the recipe file
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member
+   * @throws hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException if the recipe cannot
+   *     be used; nothing was written
+   */
+  public void planRecipe(
+      long userId, long householdId, LocalDate date, SlotType slotType, String fileId) {
+    households.require(householdId, userId);
+    recipeMeals.plan(userId, householdId, date, slotType, fileId);
   }
 
   /**
@@ -231,7 +263,8 @@ public class DraftService {
   /**
    * Creates a library meal from an idea (its name, tags and ingredients) and turns the item into a
    * library item. Only now can the item be planned. Both steps happen in one transaction, so a
-   * refused meal leaves the idea as it was.
+   * refused meal leaves the idea as it was. An idea from a recipe file becomes a meal with that
+   * file linked and nothing guessed, or the meal that uses the file by now.
    *
    * @param userId the {@code app_user} id of the person adding it
    * @param householdId the household
@@ -243,18 +276,38 @@ public class DraftService {
    * @throws DraftNotFoundException if the draft is not in this household, or the item is not in it
    *     or is not an unresolved idea (already added, for example)
    * @throws DraftClosedException if the draft was accepted
+   * @throws hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException if the recipe file
+   *     cannot be used; nothing was written
    */
-  @Transactional
   public DraftView addIdeaToLibrary(long userId, long householdId, long draftId, long itemId) {
     households.require(householdId, userId);
+    Map<String, RecipeFile> files =
+        recipeFiles(userId, householdId, draftId, item -> item.getId() == itemId);
+    return transaction.execute(
+        status -> addIdeaToLibrary(userId, householdId, draftId, itemId, files));
+  }
+
+  private DraftView addIdeaToLibrary(
+      long userId, long householdId, long draftId, long itemId, Map<String, RecipeFile> files) {
     DraftEntity draft = findOpen(householdId, draftId);
     DraftItemEntity idea =
         items
             .findByIdAndDraftIdAndHouseholdId(itemId, draftId, householdId)
             .filter(item -> item.getMealId() == null)
             .orElseThrow(() -> new DraftNotFoundException(draftId, itemId));
-    MealView meal =
-        meals.create(
+    idea.resolveTo(mealOf(userId, householdId, idea, files));
+    items.saveAndFlush(idea);
+    return view(userId, draft);
+  }
+
+  private long mealOf(
+      long userId, long householdId, DraftItemEntity idea, Map<String, RecipeFile> files) {
+    if (idea.getIdeaRecipeFileId() != null) {
+      return recipeMeals.mealFor(
+          userId, householdId, idea.getIdeaRecipeFileId(), files, idea.getIdeaName());
+    }
+    return meals
+        .create(
             userId,
             householdId,
             new MealDetails(
@@ -262,20 +315,34 @@ public class DraftService {
                 null,
                 DraftValidator.split(idea.getIdeaTags()),
                 null,
-                DraftValidator.split(idea.getIdeaIngredients())));
-    idea.resolveTo(meal.id());
-    items.saveAndFlush(idea);
-    return view(userId, draft);
+                DraftValidator.split(idea.getIdeaIngredients())))
+        .id();
+  }
+
+  /** Asks the recipe folder for the files the chosen items need, outside any transaction. */
+  private Map<String, RecipeFile> recipeFiles(
+      long userId, long householdId, long draftId, Predicate<DraftItemEntity> chosen) {
+    return recipeMeals.lookUp(
+        userId,
+        householdId,
+        items.findByDraftIdAndHouseholdId(draftId, householdId).stream()
+            .filter(chosen)
+            .map(DraftItemEntity::getIdeaRecipeFileId)
+            .filter(Objects::nonNull)
+            .toList());
   }
 
   /**
-   * Writes the draft's library meals into the plan and closes the draft. Ideas that were not added
-   * to the library are left out and counted: an idea never reaches the plan by itself.
+   * Writes the draft's library meals into the plan and closes the draft. Every suggested recipe
+   * file still in the draft becomes a library meal with the file linked and is planned too (#229);
+   * the page tells the member how many before they accept. Other ideas that were not added to the
+   * library are left out and counted: a made-up idea never reaches the plan by itself.
    *
    * <p>The draft is claimed first with a single conditional update, so of two accepts at the same
    * moment only one writes anything; the other gets {@link DraftClosedException}. The claim and the
-   * plan write share one transaction: if the plan refuses (the week changed during a replace, a
-   * meal was archived since), the claim is rolled back and the draft stays open.
+   * plan write share one transaction, with the new meals in it: if the plan refuses (the week
+   * changed during a replace, a meal was archived since), the claim is rolled back and the draft
+   * stays open.
    *
    * @param userId the {@code app_user} id of the person accepting
    * @param householdId the household
@@ -289,16 +356,29 @@ public class DraftService {
    * @throws hu.lasterbergamot.mealmagician.planning.InvalidPlanException if the draft has no
    *     library meal to write, or a meal was archived since
    * @throws hu.lasterbergamot.mealmagician.planning.PlanConflictException if a replace lost a race
+   * @throws hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException if one of the recipe
+   *     files cannot be used; nothing was written and the draft stays open
    */
-  @Transactional
   public AcceptResult accept(long userId, long householdId, long draftId, CopyMode mode) {
     households.require(householdId, userId);
+    Map<String, RecipeFile> files = recipeFiles(userId, householdId, draftId, item -> true);
+    return transaction.execute(status -> accept(userId, householdId, draftId, mode, files));
+  }
+
+  private AcceptResult accept(
+      long userId, long householdId, long draftId, CopyMode mode, Map<String, RecipeFile> files) {
     DraftEntity draft = find(householdId, draftId);
     if (drafts.claim(draftId, householdId) == 0) {
       throw new DraftClosedException(draftId);
     }
     List<DraftItemEntity> all =
         items.findByDraftIdAndHouseholdId(draftId, householdId).stream().sorted(ORDER).toList();
+    for (DraftItemEntity item : all) {
+      if (item.getIdeaRecipeFileId() != null) {
+        item.resolveTo(mealOf(userId, householdId, item, files));
+      }
+    }
+    items.saveAllAndFlush(all);
     List<DraftSlot> slots =
         all.stream()
             .filter(item -> item.getMealId() != null)
@@ -381,7 +461,8 @@ public class DraftService {
                     item.getIdeaName(),
                     item.getIdeaReason(),
                     DraftValidator.split(item.getIdeaTags()),
-                    DraftValidator.split(item.getIdeaIngredients())))
+                    DraftValidator.split(item.getIdeaIngredients()),
+                    item.getIdeaRecipeFileId()))
             .toList();
     return new DraftView(
         draft.getId(),

@@ -4,11 +4,14 @@ import hu.lasterbergamot.mealmagician.assistant.AssistantService;
 import hu.lasterbergamot.mealmagician.assistant.DraftGenerationException;
 import hu.lasterbergamot.mealmagician.assistant.MenuSuggestions;
 import hu.lasterbergamot.mealmagician.assistant.ModelUnavailableException;
+import hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException;
 import hu.lasterbergamot.mealmagician.assistant.SpendCapExceededException;
 import hu.lasterbergamot.mealmagician.household.CurrentHousehold;
 import hu.lasterbergamot.mealmagician.identity.SignedInUser;
 import hu.lasterbergamot.mealmagician.planning.OccasionService;
 import hu.lasterbergamot.mealmagician.shared.i18n.SupportedLocales;
+import hu.lasterbergamot.mealmagician.shared.web.Htmx;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Locale;
@@ -145,6 +148,45 @@ class AssistantOccasionController {
             Optional.ofNullable(ingredients).orElse(List.of()));
     model.addAttribute("name", added);
     return "assistant/_menu_idea_added";
+  }
+
+  /**
+   * Puts a suggested recipe that has no meal yet on the menu: makes the meal, with the file linked,
+   * and adds it.
+   *
+   * @param user the signed-in person
+   * @param household the household of the request
+   * @param occasionId the occasion
+   * @param fileId the recipe file, from the suggestion the member chose; anything that is not a
+   *     file of the household's recipe folder is refused
+   * @param request the current request
+   * @param response the response
+   * @param model receives the alert when the recipe cannot be used
+   * @return a redirect to the occasion's page; with 422, an alert that replaces the suggestion if
+   *     the recipe cannot be used
+   */
+  @PostMapping("/recipes")
+  String addRecipe(
+      @AuthenticationPrincipal SignedInUser user,
+      CurrentHousehold household,
+      @PathVariable long occasionId,
+      @RequestParam(defaultValue = "") String fileId,
+      HttpServletRequest request,
+      HttpServletResponse response,
+      Model model) {
+    try {
+      assistant.addMenuRecipe(user.userId(), household.id(), occasionId, fileId);
+    } catch (RecipeSuggestionException refused) {
+      response.setStatus(HttpServletResponse.SC_UNPROCESSABLE_CONTENT);
+      model.addAttribute("notice", ErrorNotice.recipe(refused));
+      return "assistant/_recipe_problem";
+    }
+    String url = "/occasions/" + occasionId;
+    Htmx.redirect(request, response, url);
+    if (AssistantController.isSamePage(request.getHeader("HX-Current-URL"), url)) {
+      response.setHeader("HX-Refresh", "true");
+    }
+    return null;
   }
 
   private Locale locale() {

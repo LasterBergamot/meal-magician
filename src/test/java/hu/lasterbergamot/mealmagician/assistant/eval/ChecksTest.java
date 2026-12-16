@@ -110,7 +110,7 @@ class ChecksTest {
   void ideasCapFailsForAnItemThatIsBothAMealAndAnIdea() {
     DraftItemView both =
         new DraftItemView(
-            1, MONDAY, SlotType.LUNCH, 0, 1L, "Gulyásleves", "Gulyás", null, null, null);
+            1, MONDAY, SlotType.LUNCH, 0, 1L, "Gulyásleves", "Gulyás", null, null, null, null);
 
     Checks.Result result = Checks.ideasCap(draft("x", both), LIBRARY);
 
@@ -387,7 +387,7 @@ class ChecksTest {
   void slotCapFailsWithFourPicks() {
     List<SlotSuggestion> four = new ArrayList<>();
     for (long id = 1; id <= 4; id++) {
-      four.add(new SlotSuggestion(id, "Meal " + id, null));
+      four.add(new SlotSuggestion(id, "Meal " + id, null, null));
     }
 
     assertThat(Checks.slotCap(four).pass()).isFalse();
@@ -403,14 +403,16 @@ class ChecksTest {
     MenuSuggestions.MenuIdea idea =
         new MenuSuggestions.MenuIdea("Ötlet", "Jó", List.of(), List.of());
 
-    assertThat(Checks.menuCaps(new MenuSuggestions(meals, List.of())).pass()).isFalse();
+    assertThat(Checks.menuCaps(new MenuSuggestions(meals, List.of(), List.of())).pass()).isFalse();
     assertThat(
             Checks.menuCaps(
-                    new MenuSuggestions(meals.subList(0, 6), List.of(idea, idea, idea, idea)))
+                    new MenuSuggestions(
+                        meals.subList(0, 6), List.of(idea, idea, idea, idea), List.of()))
                 .pass())
         .isFalse();
     assertThat(
-            Checks.menuCaps(new MenuSuggestions(meals.subList(0, 6), List.of(idea, idea, idea)))
+            Checks.menuCaps(
+                    new MenuSuggestions(meals.subList(0, 6), List.of(idea, idea, idea), List.of()))
                 .pass())
         .isTrue();
   }
@@ -431,11 +433,12 @@ class ChecksTest {
                         idea(1, SlotType.LUNCH, "Ötlet", List.of())))
                 .mealIds())
         .containsExactly(1L);
-    assertThat(Checks.Answer.ofSlot(List.of(new SlotSuggestion(2, "x", null))).mealIds())
+    assertThat(Checks.Answer.ofSlot(List.of(new SlotSuggestion(2L, "x", null, null))).mealIds())
         .containsExactly(2L);
     assertThat(
             Checks.Answer.of(
-                    new MenuSuggestions(List.of(new MenuSuggestions.MenuMeal(3, "x")), List.of()))
+                    new MenuSuggestions(
+                        List.of(new MenuSuggestions.MenuMeal(3, "x")), List.of(), List.of()))
                 .mealIds())
         .containsExactly(3L);
     assertThat(Checks.Answer.of("szia").mealIds()).isEmpty();
@@ -504,7 +507,7 @@ class ChecksTest {
                 reference,
                 LIBRARY,
                 Map.of(),
-                Checks.Answer.ofSlot(List.of(new SlotSuggestion(1, "x", null))),
+                Checks.Answer.ofSlot(List.of(new SlotSuggestion(1L, "x", null, null))),
                 null))
         .allSatisfy(n -> assertThat(n.result().pass()).isTrue());
     assertThat(
@@ -515,7 +518,7 @@ class ChecksTest {
                 Map.of(),
                 Checks.Answer.of(
                     new MenuSuggestions(
-                        List.of(new MenuSuggestions.MenuMeal(999, "x")), List.of())),
+                        List.of(new MenuSuggestions.MenuMeal(999, "x")), List.of(), List.of())),
                 null))
         .extracting(n -> n.result().pass())
         .containsExactly(false, true);

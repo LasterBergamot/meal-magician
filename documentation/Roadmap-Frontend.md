@@ -23,7 +23,7 @@ Planned UI work (JTE + htmx + Alpine + Tailwind), by `PLAN.md` phase. Move items
   name that is not in the list can be typed and added. It is a new, reusable component (tags are still
   a text field). Built: see [[Current State: Frontend]].
 - **Phase 7:** done (#160, #161), see [[Current State: Frontend]]. What is left is the owner's check of
-  the drafts and the chat page on a phone, in both themes (two gold marks on the chat page), once the
-  assistant is switched on.
-- **Phase 8:** done (#200, #202 to #205), see [[Current State: Frontend]] and [[Recipes]]. What is left is the
-  rest of the owner's phone checks (#206).
+  the drafts and the chat page on a phone, in both themes (two gold marks on the chat page). The
+  assistant is on in the live app.
+- **Phase 8:** done (#200, #202 to #205, #229), see [[Current State: Frontend]] and [[Recipes]]. What is left is
+  "Fill in from the recipe" on the meal form (#231) and the rest of the owner's phone checks (#206).

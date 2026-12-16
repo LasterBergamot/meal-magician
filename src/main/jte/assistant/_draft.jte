@@ -15,6 +15,9 @@
      ui/_segmented (that component is a row of links and cannot post a value), and CSS picks which
      of the two buttons shows. Discard needs no confirmation: it removes nothing from the plan.
 
+     When the draft holds recipe files without a meal, the footer says how many meals accepting makes
+     (#229), so nobody's library grows by surprise.
+
      The footer sticks at -bottom-5 because the sheet body has 1.25rem of bottom padding that sticky
      would otherwise leave visible under it.
      While a follow-up runs, the group/draft wrapper dims the days and shows the status line. --%>
@@ -24,7 +27,7 @@
     @if(page.summary() != null)
       <p class="whitespace-pre-line text-sm text-ink">${page.summary()}</p>
     @endif
-    <p class="text-sm text-ink-muted">${ctx.t("assistant.draft.summary", String.valueOf(page.libraryCount()), String.valueOf(page.ideaCount()))}</p>
+    <p class="text-sm text-ink-muted">${ctx.t("assistant.draft.summary", String.valueOf(page.libraryCount()), String.valueOf(page.ideaCount()))}@if(page.recipeCount() > 0) · ${ctx.t("assistant.draft.summary.recipes", String.valueOf(page.recipeCount()))}@endif</p>
   </div>
 
   <div class="hidden group-has-[#assistant-refine-form.htmx-request]/draft:block">
@@ -76,6 +79,9 @@
         </label>
       </div>
     </fieldset>
+    @if(page.newMealCount() > 0)
+      <p id="assistant-new-meals" class="text-sm font-bold text-ink">${ctx.t("assistant.accept.recipes", String.valueOf(page.newMealCount()))}</p>
+    @endif
     <div class="flex items-center justify-between gap-3">
       @template.ui._button(variant = "ghost", size = "md", type = "button", label = ctx.t("assistant.discard"), icon = null, busy = false, disabled = false,
         attrs = Map.of("hx-post", "/assistant/drafts/" + page.id() + "/discard", "hx-target", "#assistant-sheet-body", "hx-swap", "innerHTML"))
@@ -83,7 +89,7 @@
         @template.ui._button(variant = "primary", size = "md", type = "submit", label = ctx.t("assistant.accept.submit"), icon = IconName.WAND, busy = false, disabled = !page.acceptable(), attrs = Map.of("id", "assistant-accept"))
       </span>
       <span class="hidden group-has-[#assistant-mode-replace:checked]/accept:inline-flex">
-        @template.ui._confirm(id = "assistant-replace-confirm", title = ctx.t("assistant.accept.replace.confirm", page.range()), message = ctx.t("assistant.accept.replace.message"),
+        @template.ui._confirm(id = "assistant-replace-confirm", title = ctx.t("assistant.accept.replace.confirm", page.range()), message = ctx.t("assistant.accept.replace.message") + (page.newMealCount() > 0 ? " " + ctx.t("assistant.accept.recipes", String.valueOf(page.newMealCount())) : ""),
           cancelLabel = ctx.t("assistant.cancel"), confirmLabel = ctx.t("assistant.accept.replace"),
           attrs = Map.of("hx-post", "/assistant/drafts/" + page.id() + "/accept", "hx-target", "#assistant-sheet-body", "hx-swap", "innerHTML", "hx-vals", "{\"mode\":\"REPLACE\"}"),
           trigger = @`

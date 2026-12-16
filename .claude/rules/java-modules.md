@@ -15,13 +15,17 @@ paths:
   controllers of #160 use `SignedInUser`; amends the plan's list) and `shared`, and nothing depends
   on it. It listens to no events. `assistant.internal.ModelGateway` is the only class that calls the
   model. The model's tools (`AssistantTools`) are read-only, bound to one user and household in the
-  constructor and never take an id from the model; its only write into another module is
-  `PlanningService.applyDraft`, called when a member accepts a draft. Never put a display name or
+  constructor and never take an id from the model; its writes into other modules
+  happen only when a member accepts, adds or chooses something (`PlanningService.applyDraft`, and the meals
+  made from ideas and recipe files). Never put a display name or
   e-mail address into a prompt (`Pseudonyms`), and keep model calls outside database transactions.
   Recipe files (D34, #201) reach the model as names only (`AssistantTools.recipeNames`: at most 5, one
   line, 100 characters, quoted data); never a file id, a link or content, and `MealDocument` ignores them.
   `RecipeTools.searchRecipes` (#229) adds names from the whole recipe folder, under the same rules; it is
   offered only while `RecipeService.enabled()`, and a failed Drive is a `Status`, never an empty result.
+  The model names a file by a `RecipeCodes` code that only counts in the request that handed it out.
+  `RecipeMeals` makes the meal of a suggested file, only when a member says yes: look the file up first
+  (`lookUp`, outside any transaction), then write (`mealFor`, inside the caller's).
 - **`recipes`** (Phase 8, D34, #199) depends on `catalog`, `household`, `identity` and `shared`, and
   only `assistant` depends on it (the arrows are `assistant -> recipes -> catalog`). `RecipeService` is the public API; it
   implements `catalog.RecipeFileLookup` through `internal.CatalogRecipeLookup`, which exists only

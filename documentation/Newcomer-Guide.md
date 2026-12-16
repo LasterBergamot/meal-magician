@@ -81,7 +81,7 @@ allowlisted emails get in; households are shared through email-bound invite link
   code's hash is stored.
 - **Draft:** what the assistant ("Varázsló" / Wizard) proposes for a week or an occasion: a saved list
   of items per day and slot type that is *not* in the plan yet. The member can remove items, ask for
-  changes, and then Accept (the library meals are written to the plan) or Discard. See `assistant/`.
+  changes, and then Accept (the library meals and the recipes are written to the plan) or Discard. See `assistant/`.
 - **Chat:** the Wizard's question-and-answer page (`/assistant`, #161). The conversation lives in the
   session only: it is gone after "New conversation", a sign-out or an expired session. The wizard
   answers about food, ingredients, the season in Hungary, menus and the household's own history, and
@@ -93,6 +93,9 @@ allowlisted emails get in; households are shared through email-bound invite link
 - **Idea:** an item in a draft that is not a meal of the household's library yet (a name, a reason and
   some ingredients the model made up). It is drawn as a dashed card; "Add to meals" puts it in the
   library, and an accepted draft leaves out the ideas that were not added.
+- **Recipe suggestion:** an idea that comes from a file in the household's Google Drive recipe folder. It
+  has no meal yet; accepting the draft, or choosing it for a slot or a menu, makes the meal with the file
+  linked (`RecipeMeals`). The model names the file by a short code (`RecipeCodes`), never by its Drive id.
 - **Chip:** a small rounded label or button. In the assistant, the quick-request chips ("less meat",
   "something quick") on the request form and the starter chips on an empty chat each add a ready-made
   phrase or send a ready-made message; in the meal form a chip is a removable tag or ingredient.

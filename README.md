@@ -13,10 +13,10 @@ a person always accepts or discards.
 > and the PWA install hint, in a storybook design with light and dark themes (#124 to #132).
 > The ingredients on meals (Phase 6) and the optional AI assistant (Phase 7: week drafts, a one-slot
 > helper, a food chat, occasion menus and the model eval harness, #155 to #162) are built too; the
-> assistant stays off until the owner signs off the model (D33, see
+> assistant is off by default and on in the live app, with a provisional model (D33, see
 > [`documentation/AI-Assistant.md`](documentation/AI-Assistant.md)).
 > Recipes from a Google Drive folder (Phase 8: connect a folder, search it, link files to meals,
-> #197 to #205) are built as well and off by default, see [`documentation/Recipes.md`](documentation/Recipes.md).
+> #197 to #205, #229) are built as well, also off by default and on in the live app, see [`documentation/Recipes.md`](documentation/Recipes.md).
 > Still open before v1.0.0: the owner's phone checks, Lighthouse and install (#134). The plan,
 > decisions and phases are in [`PLAN.md`](PLAN.md); the redesign of the look and navigation is in
 > [`plan-ui-redesign.md`](plan-ui-redesign.md).

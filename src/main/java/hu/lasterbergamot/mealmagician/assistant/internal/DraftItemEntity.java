@@ -66,6 +66,10 @@ public class DraftItemEntity {
   @Column(name = "idea_ingredients")
   private String ideaIngredients;
 
+  /** The recipe file an idea comes from (V17, #229); {@code null} for an idea without one. */
+  @Column(name = "idea_recipe_file_id")
+  private String ideaRecipeFileId;
+
   private DraftItemEntity(
       long draftId, long householdId, LocalDate dayDate, SlotType slotType, int position) {
     this.draftId = draftId;
@@ -112,6 +116,7 @@ public class DraftItemEntity {
    * @param tags the tag names joined with a line feed, at most 300 characters, or {@code null}
    * @param ingredients the ingredient names joined with a line feed, at most 500 characters, or
    *     {@code null}
+   * @param recipeFileId the recipe file the idea comes from, or {@code null}
    * @return the new item
    */
   public static DraftItemEntity idea(
@@ -123,12 +128,14 @@ public class DraftItemEntity {
       String name,
       String reason,
       String tags,
-      String ingredients) {
+      String ingredients,
+      String recipeFileId) {
     DraftItemEntity item = new DraftItemEntity(draftId, householdId, dayDate, slotType, position);
     item.ideaName = name;
     item.ideaReason = reason;
     item.ideaTags = tags;
     item.ideaIngredients = ingredients;
+    item.ideaRecipeFileId = recipeFileId;
     return item;
   }
 
@@ -144,5 +151,6 @@ public class DraftItemEntity {
     this.ideaReason = null;
     this.ideaTags = null;
     this.ideaIngredients = null;
+    this.ideaRecipeFileId = null;
   }
 }

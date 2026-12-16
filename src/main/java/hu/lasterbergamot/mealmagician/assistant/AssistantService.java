@@ -113,8 +113,9 @@ public class AssistantService {
   }
 
   /**
-   * Suggests up to three library meals for one slot. Nothing is stored; planning one of them is the
-   * planner's normal "add to slot".
+   * Suggests up to three library meals or recipes without a meal for one slot. Nothing is stored;
+   * planning a meal is the planner's normal "add to slot", and a recipe goes through {@link
+   * #planRecipe}.
    *
    * @param userId the {@code app_user} id of the person asking
    * @param householdId the household
@@ -132,6 +133,42 @@ public class AssistantService {
   public List<SlotSuggestion> suggestSlot(
       long userId, long householdId, Locale locale, LocalDate date, SlotType slotType) {
     return draftLogic().suggestSlot(userId, householdId, locale, date, slotType);
+  }
+
+  /**
+   * Makes a library meal from a suggested recipe file and plans it in a slot, both or neither
+   * (#229). If a meal uses the file by now, that meal is planned and no second one is made.
+   *
+   * @param userId the {@code app_user} id of the person who chose it
+   * @param householdId the household
+   * @param date the day of the slot
+   * @param slotType the slot type
+   * @param fileId the recipe file; only a file of the household's own folder is accepted
+   * @throws AssistantDisabledException if the assistant is switched off
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member
+   * @throws RecipeSuggestionException if the recipe cannot be used; nothing was written
+   */
+  public void planRecipe(
+      long userId, long householdId, LocalDate date, SlotType slotType, String fileId) {
+    draftLogic().planRecipe(userId, householdId, date, slotType, fileId);
+  }
+
+  /**
+   * Makes a library meal from a suggested recipe file and puts it on an occasion's menu, both or
+   * neither (#229).
+   *
+   * @param userId the {@code app_user} id of the person who chose it
+   * @param householdId the household
+   * @param occasionId the occasion; it must be this household's
+   * @param fileId the recipe file; only a file of the household's own folder is accepted
+   * @throws AssistantDisabledException if the assistant is switched off
+   * @throws hu.lasterbergamot.mealmagician.planning.OccasionNotFoundException if the occasion is
+   *     not in this household
+   * @throws RecipeSuggestionException if the recipe cannot be used; nothing was written
+   */
+  public void addMenuRecipe(long userId, long householdId, long occasionId, String fileId) {
+    menuLogic().addRecipe(userId, householdId, occasionId, fileId);
   }
 
   /**
@@ -190,6 +227,7 @@ public class AssistantService {
    * @throws DraftNotFoundException if the draft is not in this household, or the item is not an
    *     unresolved idea of it
    * @throws DraftClosedException if the draft was accepted
+   * @throws RecipeSuggestionException if the idea's recipe file cannot be used
    */
   public DraftView addIdeaToLibrary(long userId, long householdId, long draftId, long itemId) {
     return draftLogic().addIdeaToLibrary(userId, householdId, draftId, itemId);
@@ -197,7 +235,8 @@ public class AssistantService {
 
   /**
    * Writes the draft's library meals into the plan through {@code PlanningService.applyDraft} and
-   * closes the draft. Ideas still not in the library are left out and counted.
+   * closes the draft. Recipe files suggested in it become library meals first (#229); other ideas
+   * still not in the library are left out and counted.
    *
    * @param userId the {@code app_user} id of the person accepting
    * @param householdId the household
@@ -213,6 +252,7 @@ public class AssistantService {
    * @throws hu.lasterbergamot.mealmagician.planning.InvalidPlanException if there is no library
    *     meal to write, or one was archived since
    * @throws hu.lasterbergamot.mealmagician.planning.PlanConflictException if a replace lost a race
+   * @throws RecipeSuggestionException if a recipe file cannot be used; nothing was written
    */
   public AcceptResult accept(long userId, long householdId, long draftId, CopyMode mode) {
     return draftLogic().accept(userId, householdId, draftId, mode);
@@ -288,7 +328,7 @@ public class AssistantService {
    * @param householdId the household
    * @param locale the person's language, in which the reasons are written
    * @param occasionId the occasion
-   * @return up to six library meals and three ideas
+   * @return up to six library meals, three ideas and six recipes without a meal
    * @throws AssistantDisabledException if the assistant is switched off
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
    *     not a member

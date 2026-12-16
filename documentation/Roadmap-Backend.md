@@ -17,10 +17,10 @@ Planned backend work, by `PLAN.md` phase. Move items to [[Current State: Backend
   ingredients in `catalog` (#155 and #156, done and described in [[Current State: Backend]]
   and [[Current State: Frontend]]). Later: data export/delete, rate limits, audit fixes.
 - **Phase 7:** the `assistant` module is built (#157 to #162) and described in
-  [[Current State: Backend]] and [[AI Assistant]]. What is left is not code: the owner runs the eval
-  (`task ai:eval`), reads the report and signs off the chat model (D33), then sets the GitHub variables to
-  switch the assistant on (Hosting Setup, Part 9).
-- **Phase 8:** recipes from Google Drive (epic #196, decision D34) are built (#197 to #205) and described in
-  [[Current State: Backend]] and [[Recipes]]. What is left: the assistant searching the recipe folder and
-  using its recipes in weekly plans (#229), and dropping the unused column `meal.recipe_url` (#206), one
+  [[Current State: Backend]] and [[AI Assistant]]. It is **on in the live app** since 2026-11-04 with
+  the provisional model of D33. What is left is not code: the owner runs the eval (`task ai:eval`), reads the
+  report and signs off the chat model. Run it after #229, so that it covers the recipe suggestions too.
+- **Phase 8:** recipes from Google Drive (epic #196, decision D34) are built (#197 to #205, #229) and described in
+  [[Current State: Backend]] and [[Recipes]]. What is left: the assistant reading one recipe to fill in a
+  meal's ingredients and tags (#231), and dropping the unused column `meal.recipe_url` (#206), one
   release after #205 and with the owner's OK, because it deletes data.

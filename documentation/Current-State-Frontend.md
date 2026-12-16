@@ -970,7 +970,16 @@ Appendix D; the routes are in `assistant/internal/AssistantController`.
   and aborts the request). Step 3 is the draft by day: library meals as rows, ideas as dashed cards
   with "Add to meals", a remove button on each, a follow-up form ("Change something?") and a sticky
   footer with the accept choice ("Fill empty slots" or "Replace the week", the latter behind the
-  confirm dialog), Discard and the primary button. Nothing reaches the plan before Accept.
+  confirm dialog), Discard and the primary button. Nothing reaches the plan before Accept. An idea from
+  a recipe file (#229) has a "Recept" badge and a link that opens the file (`_recipe_link.jte`) instead
+  of ingredients; while there is one, the line `#assistant-new-meals` in the footer (and the replace
+  confirm) says how many meals accepting makes. If a recipe cannot become a meal, the answer is the
+  unchanged draft with an alert that says why (422).
+- **Recipes in the pick sheet and the occasion menu (#229).** A recipe file without a meal is a dashed row
+  or card with the same badge. Choosing it posts to `/assistant/slot/recipe` or
+  `/assistant/occasions/{id}/recipes`, which makes the meal and plans it in one step and redirects like the
+  planner does. A refusal (422) replaces only that row with an alert (`_recipe_problem.jte`), so the other
+  suggestions stay.
 - **After Accept.** The browser goes to the week (`HX-Redirect`, plus `HX-Refresh` when it is already
   there) and `#assistant-notice` says how many meals went in and how many ideas were left out. A
   second accept of the same draft is a 409 banner in `#plan-conflict`.

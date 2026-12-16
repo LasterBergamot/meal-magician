@@ -4,22 +4,28 @@ import hu.lasterbergamot.mealmagician.assistant.DraftGenerationException;
 import hu.lasterbergamot.mealmagician.assistant.MenuSuggestions;
 import hu.lasterbergamot.mealmagician.assistant.MenuSuggestions.MenuIdea;
 import hu.lasterbergamot.mealmagician.assistant.MenuSuggestions.MenuMeal;
+import hu.lasterbergamot.mealmagician.assistant.MenuSuggestions.MenuRecipe;
 import hu.lasterbergamot.mealmagician.catalog.MealDetails;
 import hu.lasterbergamot.mealmagician.catalog.MealSearch;
 import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.MealView;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.planning.MenuItemView;
 import hu.lasterbergamot.mealmagician.planning.OccasionService;
 import hu.lasterbergamot.mealmagician.planning.OccasionSummary;
 import hu.lasterbergamot.mealmagician.planning.OccasionView;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -51,6 +57,9 @@ public class MenuSuggester {
   /** How many earlier occasions of the same type are shown to the model. */
   static final int PAST_MENUS = 5;
 
+  /** The most recipe files without a meal one menu suggestion keeps (#229). */
+  static final int MAX_RECIPES = 6;
+
   /** How far back the earlier occasions are looked for. */
   static final int YEARS_BACK = 5;
 
@@ -59,6 +68,7 @@ public class MenuSuggester {
   private final MealService meals;
   private final OccasionService occasions;
   private final DraftGenerator tools;
+  private final RecipeMeals recipeMeals;
   private final Clock clock;
 
   /**
@@ -69,6 +79,7 @@ public class MenuSuggester {
    * @param meals the catalog's public service, for the live meals and to create an idea
    * @param occasions the planner's occasion service, for the occasion and its earlier menus
    * @param tools the draft generator, which builds the read-only tools for one household
+   * @param recipeMeals makes the meal of a recipe a member chose
    * @param clock the application clock
    */
   public MenuSuggester(
@@ -77,12 +88,14 @@ public class MenuSuggester {
       MealService meals,
       OccasionService occasions,
       DraftGenerator tools,
+      RecipeMeals recipeMeals,
       Clock clock) {
     this.gateway = gateway;
     this.prompts = prompts;
     this.meals = meals;
     this.occasions = occasions;
     this.tools = tools;
+    this.recipeMeals = recipeMeals;
     this.clock = clock;
   }
 
@@ -93,7 +106,7 @@ public class MenuSuggester {
    * @param householdId the household
    * @param locale the member's language, in which the reasons are written
    * @param occasionId the occasion
-   * @return up to six library meals and three ideas; either list may be empty
+   * @return up to six library meals, three ideas and six recipes; any list may be empty
    * @throws hu.lasterbergamot.mealmagician.planning.OccasionNotFoundException if the occasion is
    *     not in this household (no model call was made)
    * @throws hu.lasterbergamot.mealmagician.assistant.SpendCapExceededException if the household has
@@ -117,15 +130,14 @@ public class MenuSuggester {
             facts,
             pastMenus(userId, householdId, occasion, names),
             converter.getFormat());
-    String reply =
-        gateway
-            .complete(householdId, new Prompt(messages, tools.toolOptions(userId, householdId)))
-            .text();
+    DraftGenerator.RequestTools request = tools.requestTools(userId, householdId);
+    String reply = gateway.complete(householdId, new Prompt(messages, request.options())).text();
     MenuProposal proposal = parse(converter, reply);
     if (proposal == null) {
       throw new DraftGenerationException("the answer was not valid JSON");
     }
-    return usable(proposal, names);
+    // Read again: a meal may have been made or archived while the model was thinking.
+    return usable(proposal, activeNames(userId, householdId), request.codes());
   }
 
   /**
@@ -177,6 +189,22 @@ public class MenuSuggester {
     return title;
   }
 
+  /**
+   * Makes the meal of a suggested recipe and puts it on the occasion's menu in one step (#229).
+   *
+   * @param userId the member who chose it
+   * @param householdId the household
+   * @param occasionId the occasion; it must be this household's
+   * @param fileId the recipe file
+   * @throws hu.lasterbergamot.mealmagician.planning.OccasionNotFoundException if the occasion is
+   *     not in this household
+   * @throws hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException if the recipe cannot
+   *     be used; nothing was written
+   */
+  public void addRecipe(long userId, long householdId, long occasionId, String fileId) {
+    recipeMeals.addToMenu(userId, householdId, occasionId, fileId);
+  }
+
   private Map<Long, String> activeNames(long userId, long householdId) {
     return meals.search(userId, householdId, new MealSearch("", null, null, false)).stream()
         .collect(Collectors.toMap(MealView::id, MealView::name));
@@ -213,22 +241,48 @@ public class MenuSuggester {
     return Map.of("mealId", item.mealId(), "name", name);
   }
 
-  private static MenuSuggestions usable(MenuProposal proposal, Map<Long, String> names) {
+  private static MenuSuggestions usable(
+      MenuProposal proposal, Map<Long, String> names, RecipeCodes codes) {
+    List<DraftProposal.Idea> proposed =
+        Optional.ofNullable(proposal.ideas()).orElse(List.of()).stream()
+            .filter(Objects::nonNull)
+            .toList();
+    Set<Long> mealIds =
+        new LinkedHashSet<>(Optional.ofNullable(proposal.mealIds()).orElse(List.of()));
+    Map<String, MenuRecipe> recipes = new LinkedHashMap<>();
+    List<MenuIdea> ideas = new ArrayList<>();
+    for (DraftProposal.Idea idea : proposed) {
+      if (DraftValidator.clean(idea.recipe(), 1).isEmpty()) {
+        ideas.add(idea(idea));
+        continue;
+      }
+      codes
+          .resolve(idea.recipe())
+          .ifPresent(choice -> {
+            if (choice.file() == null) {
+              mealIds.add(choice.mealId());
+            } else {
+              recipes.putIfAbsent(choice.file().fileId(), recipe(choice.file(), idea.reason()));
+            }
+          });
+    }
     List<MenuMeal> libraryMeals =
-        Optional.ofNullable(proposal.mealIds()).orElse(List.of()).stream()
+        mealIds.stream()
             .filter(names::containsKey)
-            .distinct()
             .limit(MAX_MEALS)
             .map(id -> new MenuMeal(id, names.get(id)))
             .toList();
-    List<MenuIdea> ideas =
-        Optional.ofNullable(proposal.ideas()).orElse(List.of()).stream()
-            .filter(Objects::nonNull)
-            .map(MenuSuggester::idea)
-            .filter(idea -> !idea.name().isEmpty())
-            .limit(MAX_IDEAS)
-            .toList();
-    return new MenuSuggestions(libraryMeals, ideas);
+    return new MenuSuggestions(
+        libraryMeals,
+        ideas.stream().filter(idea -> !idea.name().isEmpty()).limit(MAX_IDEAS).toList(),
+        recipes.values().stream().limit(MAX_RECIPES).toList());
+  }
+
+  private static MenuRecipe recipe(RecipeFile file, String reason) {
+    return new MenuRecipe(
+        file.fileId(),
+        file.suggestedMealName(),
+        DraftValidator.clean(reason, DraftValidator.REASON_MAX));
   }
 
   private static MenuIdea idea(DraftProposal.Idea idea) {

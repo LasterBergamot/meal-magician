@@ -128,7 +128,8 @@ public class DraftStore {
                         item.name(),
                         item.reason(),
                         item.tags(),
-                        item.ingredients()))
+                        item.ingredients(),
+                        item.recipeFileId()))
             .toList());
   }
 }

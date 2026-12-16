@@ -73,6 +73,7 @@ final class EvalSamples {
         null,
         null,
         null,
+        null,
         null);
   }
 
@@ -88,7 +89,8 @@ final class EvalSamples {
         name,
         "Mert jó.",
         tags,
-        List.of("tojás"));
+        List.of("tojás"),
+        null);
   }
 
   static DraftView draft(String summary, DraftItemView... items) {

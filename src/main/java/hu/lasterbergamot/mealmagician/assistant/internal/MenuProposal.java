@@ -11,10 +11,12 @@ import java.util.List;
  *
  * @param mealIds the library meal ids the model picked, best first; unchecked until the server
  *     reads them
- * @param ideas the new meals the model suggests, each as a draft idea is
+ * @param ideas the new meals the model suggests, each as a draft idea is; one with a recipe code is
+ *     a recipe file that has no meal yet
  */
 record MenuProposal(
     @JsonPropertyDescription("Up to 6 ids of library meals returned by a tool, best first")
         List<Long> mealIds,
-    @JsonPropertyDescription("Up to 3 new meals that are not in the library yet")
+    @JsonPropertyDescription(
+            "Up to 3 new meals that are not in the library yet, plus up to 6 recipes by code")
         List<DraftProposal.Idea> ideas) {}
