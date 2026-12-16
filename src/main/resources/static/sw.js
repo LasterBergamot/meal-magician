@@ -23,7 +23,9 @@
 // v8 (#161): app.js gained the chat composer's counter and Ctrl/Cmd + Enter send; a new name drops
 // the v7 cache.
 // v9 (#212): the "starting up" page and the files it needs are fetched when the worker is installed.
-const CACHE = 'mm-static-v9';
+// v10 (#203): app.js gave the combobox chips a label beside their value, a strict mode for recipe
+// files and a submit mode for the "Add recipe" sheet; a new name drops the v9 cache.
+const CACHE = 'mm-static-v10';
 const STATIC_PATHS = /^\/(css|js|icons|fonts)\/|^\/manifest\.webmanifest$/;
 
 const STARTING_PAGE = '/starting';

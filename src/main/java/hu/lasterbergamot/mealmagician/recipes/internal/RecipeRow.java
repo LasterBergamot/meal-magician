@@ -1,6 +1,7 @@
 package hu.lasterbergamot.mealmagician.recipes.internal;
 
 import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
+import hu.lasterbergamot.mealmagician.catalog.RecipeIcons;
 import hu.lasterbergamot.mealmagician.catalog.RecipeUse;
 import hu.lasterbergamot.mealmagician.recipes.RecipeHit;
 import hu.lasterbergamot.mealmagician.shared.web.IconName;
@@ -41,12 +42,7 @@ public record RecipeRow(RecipeHit hit, List<RecipeUse> uses) {
    * @return the icon; the book for a file of an unknown kind
    */
   public IconName icon() {
-    return switch (file().kind()) {
-      case DOCUMENT, PDF -> IconName.FILE_TEXT;
-      case SPREADSHEET -> IconName.TABLE;
-      case IMAGE -> IconName.IMAGE;
-      case OTHER -> IconName.BOOK;
-    };
+    return RecipeIcons.of(file().kind());
   }
 
   /**

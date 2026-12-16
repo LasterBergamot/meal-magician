@@ -7,8 +7,9 @@
 
 @param ViewContext ctx
 @param MealView meal
-<%-- One meal: notes, recipe link, tags, ingredients, the occasions it suits, and the actions edit, archive
-     (behind a confirm dialog) and restore. The recipe link is always http or https (checked when
+<%-- One meal: notes, recipe link, tags, ingredients, the occasions it suits, its recipe files (the
+     card with id="recipes", meal/_recipes, shown while the recipes feature is on or the meal still
+     has files), and the actions edit, archive (behind a confirm dialog) and restore. The recipe link is always http or https (checked when
      the meal is saved) and opens with rel="noopener noreferrer", so the other site cannot reach
      back into this tab. Archive and restore are htmx posts (the CSRF header comes from the meta
      tag) that redirect. --%>
@@ -92,6 +93,12 @@
         </div>
       </dl>
     `)
+
+    @if(ctx.recipes() || !meal.recipes().isEmpty())
+      @template.ui._card(variant = "default", content = @`
+        @template.meal._recipes(ctx = ctx, meal = meal, errorKey = null, conflict = false)
+      `)
+    @endif
 
     @template.ui._card(variant = "default", content = @`
       <section id="meal-history" aria-labelledby="meal-history-heading" hx-get="/feedback/meals/${meal.id()}" hx-trigger="load" hx-target="#meal-history-body" class="flex flex-col gap-3">
