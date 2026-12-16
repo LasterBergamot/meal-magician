@@ -92,7 +92,7 @@ class IngredientPickerE2ETest {
       assertThat(box.x).isGreaterThanOrEqualTo(0);
       assertThat(box.x + box.width).isLessThanOrEqualTo(width);
       assertThat(list.locator("[role=option]").first().boundingBox().height)
-          .isGreaterThanOrEqualTo(44);
+          .isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
 
       // Search without accents finds the accented starter name; picking it makes a chip.
       input.pressSequentially("tojas");
@@ -130,8 +130,8 @@ class IngredientPickerE2ETest {
       // A chip's remove button has a name and is at least 44 px square.
       Locator remove = chips.first().locator("button");
       assertThat(remove.getAttribute("aria-label")).isEqualTo("tojás eltávolítása");
-      assertThat(remove.boundingBox().width).isGreaterThanOrEqualTo(44);
-      assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(44);
+      assertThat(remove.boundingBox().width).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
+      assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
 
       // Save while the ingredient field still has the focus. The phone's tab bar is hidden then and
       // must not come back over the button before the tap has arrived (#203). The phone gets a real

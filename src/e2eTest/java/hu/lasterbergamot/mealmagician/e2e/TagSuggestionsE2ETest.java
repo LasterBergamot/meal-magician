@@ -97,7 +97,7 @@ class TagSuggestionsE2ETest {
       BoundingBox box = list.boundingBox();
       assertThat(box.x).isGreaterThanOrEqualTo(0);
       assertThat(box.x + box.width).isLessThanOrEqualTo(width);
-      assertThat(vegan.boundingBox().height).isGreaterThanOrEqualTo(44);
+      assertThat(vegan.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
       shots(page, device);
 
       // A tap writes the exact spelling and ", " into the field and closes the list.

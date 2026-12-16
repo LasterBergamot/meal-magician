@@ -127,7 +127,7 @@ class RecipesPageE2ETest {
     // Make a meal from Lecsó: the form opens with the name filled in and the file linked.
     Locator makeMeal =
         page.locator(RESULTS + " li:has(h2:has-text('Lecsó')) a:has-text('Étel létrehozása')");
-    assertThat(makeMeal.boundingBox().height).isGreaterThanOrEqualTo(44);
+    assertThat(makeMeal.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
     makeMeal.click();
     page.waitForURL(url -> url.contains("/meals/new?recipe=fakefile-lecso"));
     assertThat(page.locator("#meal-name").inputValue()).isEqualTo("Lecsó");
