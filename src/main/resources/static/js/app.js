@@ -417,6 +417,16 @@
         button.setAttribute('aria-label', button.dataset.removeLabel.replace('{0}', label));
         this.$refs.chips.append(chip);
       },
+      // Values the assistant proposes (#231): what is there stays, new ones are added and marked.
+      propose(event) {
+        event.detail
+          .filter((value) => !this.hasChip(value))
+          .forEach((value) => {
+            this.addChip(value, value);
+            this.$refs.chips.lastElementChild.setAttribute('data-suggested', '');
+          });
+        this.reset();
+      },
       removeChip(event) {
         const button = event.target instanceof Element ? event.target.closest('[data-remove]') : null;
         if (!button) {
@@ -475,6 +485,23 @@
           default:
             break;
         }
+      },
+    }));
+
+    // "Fill in from the recipe" (assistant/_recipe_fill.jte, #231): an answer with proposals hands
+    // them to the fields they belong to, as a "propose" event each field understands.
+    window.Alpine.data('recipeFill', () => ({
+      init() {
+        const proposals = new Map();
+        this.$root.querySelectorAll('[data-for]').forEach((item) => {
+          const field = item.dataset.for;
+          proposals.set(field, [...(proposals.get(field) ?? []), item.dataset.value]);
+        });
+        proposals.forEach((values, field) => {
+          document
+            .getElementById(field)
+            .dispatchEvent(new CustomEvent('propose', { bubbles: true, detail: values }));
+        });
       },
     }));
 
@@ -603,6 +630,13 @@
         input.setSelectionRange(inserted.length, inserted.length);
         input.focus();
         this.close();
+      },
+      // Tags the assistant proposes (#231) go behind what the field already holds.
+      propose(event) {
+        const input = this.$refs.input;
+        const tags = input.value.split(',').map((tag) => tag.trim()).filter((tag) => tag !== '');
+        const taken = tags.map(fold);
+        input.value = [...tags, ...event.detail.filter((tag) => !taken.includes(fold(tag)))].join(', ');
       },
       onKeydown(event) {
         if (event.isComposing) {

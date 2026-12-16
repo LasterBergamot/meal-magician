@@ -60,6 +60,7 @@ class AssistantChatDelegationTest {
             mock(HouseholdService.class),
             provider(null),
             provider(chat),
+            provider(null),
             provider(null));
 
     assertThat(service.chat(1, 2, Locale.ENGLISH, NO_HISTORY, "hi")).isEqualTo("hello");
@@ -79,7 +80,8 @@ class AssistantChatDelegationTest {
             mock(HouseholdService.class),
             provider(null),
             provider(null),
-            provider(menus));
+            provider(menus),
+            provider(null));
 
     assertThat(service.suggestMenu(1, 2, Locale.ENGLISH, 5)).isSameAs(suggestions);
     assertThat(service.addMenuIdea(1, 2, 5, "Lecsó", List.of("tag"), List.of("paprika")))
@@ -96,8 +98,11 @@ class AssistantChatDelegationTest {
             mock(HouseholdService.class),
             provider(null),
             provider(null),
+            provider(null),
             provider(null));
 
+    assertThatThrownBy(() -> service.readRecipe(1, 2, Locale.ENGLISH, "fakefile-x"))
+        .isInstanceOf(AssistantDisabledException.class);
     assertThatThrownBy(() -> service.chat(1, 2, Locale.ENGLISH, NO_HISTORY, "hi"))
         .isInstanceOf(AssistantDisabledException.class);
     assertThatThrownBy(() -> service.suggestMenu(1, 2, Locale.ENGLISH, 5))

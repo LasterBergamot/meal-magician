@@ -51,6 +51,7 @@ class AssistantServiceDraftsTest {
         mock(HouseholdService.class),
         provider,
         mock(ObjectProvider.class),
+        mock(ObjectProvider.class),
         mock(ObjectProvider.class));
   }
 

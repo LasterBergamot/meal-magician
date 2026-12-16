@@ -3,6 +3,8 @@ package hu.lasterbergamot.mealmagician.recipes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -16,6 +18,8 @@ import hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import hu.lasterbergamot.mealmagician.household.OwnerOnlyException;
+import hu.lasterbergamot.mealmagician.recipes.internal.DriveContent;
+import hu.lasterbergamot.mealmagician.recipes.internal.DriveEntry;
 import hu.lasterbergamot.mealmagician.recipes.internal.DriveGateway;
 import hu.lasterbergamot.mealmagician.recipes.internal.FakeDriveGateway;
 import java.util.List;
@@ -524,5 +528,90 @@ class RecipeServiceTest {
         .doesNotContain("fakefolder")
         .doesNotContain("fakefile")
         .doesNotContain(home.email());
+  }
+
+  private RecipeContent read(Home home, String fileId) {
+    return recipes.read(home.userId(), home.householdId(), fileId);
+  }
+
+  @Test
+  void aDocAndAWordFileAreReadAsTextAndAPdfAndAPhotoAsTheyAre() {
+    Home home = connected(FakeDriveGateway.ALPHA);
+
+    assertThat(read(home, "fakefile-lecso")).isEqualTo(new RecipeContent.Text("Lecsó"));
+    assertThat(read(home, "fakefile-rakottkrumpli"))
+        .isEqualTo(new RecipeContent.Text("Rakott krumpli\nkrumpli, tojás, kolbász, tejföl"));
+    assertThat(read(home, "fakefile-husleves"))
+        .isInstanceOfSatisfying(
+            RecipeContent.Binary.class,
+            pdf -> {
+              assertThat(pdf.mimeType()).isEqualTo("application/pdf");
+              assertThat(pdf).hasToString("Binary[application/pdf, 14 bytes]");
+            });
+    assertThat(read(home, "fakefile-nagyisutije")).isInstanceOf(RecipeContent.Binary.class);
+    assertThat(new RecipeContent.Text("titok")).hasToString("Text[5 characters]");
+  }
+
+  @Test
+  void aFileOfAnotherHouseholdOrAMadeUpIdIsMissingAndNothingIsDownloaded() {
+    Home alpha = connected(FakeDriveGateway.ALPHA);
+    connected(FakeDriveGateway.BRAVO);
+
+    for (String id : List.of("fakefile-lasagne", "fakefile-nothere", "")) {
+      assertThat(read(alpha, id))
+          .isEqualTo(new RecipeContent.Unreadable(RecipeContent.Reason.MISSING));
+    }
+    assertThat(read(home(), "fakefile-lecso"))
+        .isEqualTo(new RecipeContent.Unreadable(RecipeContent.Reason.MISSING));
+    verify(drive, never()).content(any(), any(), anyInt());
+  }
+
+  @Test
+  void onlyAMemberReadsAFile() {
+    Home home = connected(FakeDriveGateway.ALPHA);
+    Home stranger = home();
+
+    assertThatThrownBy(() -> recipes.read(stranger.userId(), home.householdId(), "fakefile-lecso"))
+        .isInstanceOf(HouseholdNotFoundException.class);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"MISSING, MISSING", "BLOCKED, BLOCKED", "TOO_LARGE, TOO_LARGE"})
+  void whatDriveRefusesIsPassedOn(DriveContent.Status status, RecipeContent.Reason reason) {
+    Home home = connected(FakeDriveGateway.ALPHA);
+    doReturn(DriveContent.none(status)).when(drive).content(any(), any(), anyInt());
+
+    assertThat(read(home, "fakefile-lecso")).isEqualTo(new RecipeContent.Unreadable(reason));
+  }
+
+  @Test
+  void anEmptyOrDamagedFileAndAFailingDriveEachSaySo() {
+    Home home = connected(FakeDriveGateway.ALPHA);
+    doReturn(DriveContent.of(new byte[0])).when(drive).content(any(), any(), anyInt());
+
+    for (String id : List.of("fakefile-lecso", "fakefile-rakottkrumpli", "fakefile-husleves")) {
+      assertThat(read(home, id))
+          .isEqualTo(new RecipeContent.Unreadable(RecipeContent.Reason.DAMAGED));
+    }
+    doThrow(new RecipesUnavailableException("down", null))
+        .when(drive)
+        .content(any(), any(), anyInt());
+    assertThat(read(home, "fakefile-lecso"))
+        .isEqualTo(new RecipeContent.Unreadable(RecipeContent.Reason.UNAVAILABLE));
+  }
+
+  @Test
+  void aFileOfAnotherTypeIsNotDownloaded() {
+    Home home = connected(FakeDriveGateway.ALPHA);
+    doReturn(
+            List.of(
+                new DriveEntry(
+                    "fakefile-video", "Film", "video/mp4", FakeDriveGateway.ALPHA, null, "", "")))
+        .when(drive)
+        .children(any());
+
+    assertThat(read(home, "fakefile-video"))
+        .isEqualTo(new RecipeContent.Unreadable(RecipeContent.Reason.UNSUPPORTED));
+    verify(drive, never()).content(any(), any(), anyInt());
   }
 }

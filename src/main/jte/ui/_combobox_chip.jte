@@ -12,7 +12,7 @@
      inert <template> the component clones for a chip added in the browser (value and label are
      empty there). The remove button is 44 px square, the touch minimum. Every class is written
      out in full, so Tailwind finds it. --%>
-<li data-chip class="inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-full border-2 border-outline bg-brand-soft pl-4 font-sans text-sm font-bold leading-5 text-brand-ink">
+<li data-chip class="inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-full border-2 border-outline data-suggested:border-dashed bg-brand-soft pl-4 font-sans text-sm font-bold leading-5 text-brand-ink">
   <input type="hidden" name="${name}" value="${value}">
   <span data-chip-label class="min-w-0 break-words">${label}</span>
   <button type="button" data-remove data-remove-label="${removeLabel}" aria-label="${removeLabel.replace("{0}", label)}"

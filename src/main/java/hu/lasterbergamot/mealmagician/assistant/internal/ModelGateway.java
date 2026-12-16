@@ -203,6 +203,18 @@ public class ModelGateway implements AutoCloseable {
         "the model was still asking for tools after " + MAX_ROUNDS + " calls");
   }
 
+  /**
+   * Refuses a household that has used up its allowance, for a caller that has slow or private work
+   * to do before it can build a prompt (reading a recipe file, #231). {@link #complete} checks it
+   * again.
+   *
+   * @param householdId the household
+   * @throws SpendCapExceededException if the household has used up this month's allowance
+   */
+  public void assertWithinCap(long householdId) {
+    ledger.assertWithinCap(householdId);
+  }
+
   private ModelUnavailableException requestTooLong() {
     return new ModelUnavailableException(
         "the request took longer than " + properties.requestTimeout());
@@ -237,9 +249,9 @@ public class ModelGateway implements AutoCloseable {
    * Refuses a prompt that has a message without text, before anything is sent. Gemini answers such
    * a request with HTTP 400 ("must include at least one parts field"), which would only show up as
    * a bare provider failure; naming the message here points at the code that built it (#183). The
-   * application sends text messages only (the tool requests and results of later rounds are added
-   * by {@link #complete} after this check), so any message that is empty or white space is a bug in
-   * the caller.
+   * application always sends text, also next to a recipe file (#231), and the tool requests and
+   * results of later rounds are added by {@link #complete} after this check, so any message that is
+   * empty or white space is a bug in the caller.
    *
    * @param prompt the prompt about to be sent
    * @throws ModelUnavailableException if a message has no text; the reason holds the kind and the

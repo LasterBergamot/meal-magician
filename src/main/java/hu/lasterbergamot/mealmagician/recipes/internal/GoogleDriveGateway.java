@@ -1,8 +1,11 @@
 package hu.lasterbergamot.mealmagician.recipes.internal;
 
 import hu.lasterbergamot.mealmagician.catalog.RecipesUnavailableException;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -15,6 +18,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -28,10 +33,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The real Drive client: a few read-only calls to the Drive v3 API.
  *
- * <p><b>What it can never do.</b> It only sends {@code GET} requests, and only to {@code
- * /drive/v3/files} (a listing) and {@code /drive/v3/files/{id}} (one item's metadata). It never
- * sets {@code alt=media} and never calls an {@code /export} route, so the content of a file is
- * never downloaded. {@code GoogleDriveGatewayTest} checks every request it makes.
+ * <p><b>What it can never do.</b> It only sends {@code GET} requests, so it cannot change anything.
+ * Only {@link #content} reads what is inside a file ({@code alt=media}, or {@code /export} for a
+ * Google Doc), one file per call; every other method asks for names and types. {@code
+ * GoogleDriveGatewayTest} checks every request it makes.
  *
  * <p><b>Privacy.</b> The search text goes to Google inside the query. Ids, names, queries and
  * addresses are never logged and never put in an exception message: a failure becomes a {@link
@@ -46,11 +51,17 @@ public final class GoogleDriveGateway implements DriveGateway {
   private static final String FILES = "/drive/v3/files";
   private static final String ONE_FILE = FILES + "/{id}";
 
+  /** The type of a Google Doc, which has no bytes of its own and must be exported. */
+  public static final String GOOGLE_DOC = "application/vnd.google-apps.document";
+
   /** Drive's own largest page. */
   static final int PAGE_SIZE = 1000;
 
   /** How many folders one query may name; longer queries are refused by Google at some size. */
   static final int MAX_PARENTS = 50;
+
+  /** How much of an error answer is read to find its reason. */
+  private static final int MAX_ERROR_BYTES = 4096;
 
   /** How many pages of text matches are read; the rest is not asked for. */
   static final int MAX_TEXT_PAGES = 3;
@@ -62,6 +73,7 @@ public final class GoogleDriveGateway implements DriveGateway {
   private static final String ID_FIELDS = "nextPageToken,files(id)";
 
   private final RestClient client;
+  private final RestClient contentClient;
   private final AccessTokens tokens;
   private final int entryLimit;
   private final JsonMapper json = JsonMapper.builder().build();
@@ -78,22 +90,35 @@ public final class GoogleDriveGateway implements DriveGateway {
    */
   public static GoogleDriveGateway create(RecipesProperties properties, AccessTokens tokens) {
     HttpClient http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
+    return new GoogleDriveGateway(
+        client(http, properties.timeout()),
+        client(http, properties.contentTimeout()),
+        tokens,
+        properties);
+  }
+
+  private static RestClient client(HttpClient http, Duration readTimeout) {
     JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(http);
-    requests.setReadTimeout(properties.timeout());
-    RestClient client = RestClient.builder().baseUrl(BASE_URL).requestFactory(requests).build();
-    return new GoogleDriveGateway(client, tokens, properties);
+    requests.setReadTimeout(readTimeout);
+    return RestClient.builder().baseUrl(BASE_URL).requestFactory(requests).build();
   }
 
   /**
    * Creates the gateway.
    *
    * @param client a client whose base URL is the Google APIs host and whose timeouts are set
+   * @param contentClient the same with a longer read timeout, for {@link #content}
    * @param tokens the source of access tokens
    * @param properties the module's settings; their file and folder limits cap how many items one
    *     listing reads, so a huge folder cannot be read to the end
    */
-  public GoogleDriveGateway(RestClient client, AccessTokens tokens, RecipesProperties properties) {
+  public GoogleDriveGateway(
+      RestClient client,
+      RestClient contentClient,
+      AccessTokens tokens,
+      RecipesProperties properties) {
     this.client = client;
+    this.contentClient = contentClient;
     this.tokens = tokens;
     this.entryLimit = properties.maxFiles() + properties.maxFolders() + 1;
   }
@@ -156,6 +181,52 @@ public final class GoogleDriveGateway implements DriveGateway {
       }
     }
     return found;
+  }
+
+  @Override
+  public DriveContent content(String id, String mimeType, int maxBytes) {
+    String token = tokens.accessToken();
+    try {
+      return contentClient
+          .get()
+          .uri(builder ->
+              GOOGLE_DOC.equals(mimeType)
+                  ? builder
+                      .path(ONE_FILE + "/export")
+                      .queryParam("mimeType", "text/plain")
+                      .build(Map.of("id", id))
+                  : builder.path(ONE_FILE).queryParam("alt", "media").build(Map.of("id", id)))
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+          .exchange((request, response) -> contentOf(response, maxBytes));
+    } catch (RestClientException failure) {
+      throw new RecipesUnavailableException("Drive did not answer", null);
+    }
+  }
+
+  private DriveContent contentOf(ClientHttpResponse response, int maxBytes) throws IOException {
+    int status = response.getStatusCode().value();
+    if (status == HttpStatus.OK.value()) {
+      // One byte more than allowed tells a file at the limit from one over it.
+      byte[] bytes = response.getBody().readNBytes(maxBytes + 1);
+      return bytes.length > maxBytes
+          ? DriveContent.none(DriveContent.Status.TOO_LARGE)
+          : DriveContent.of(bytes);
+    }
+    if (status == HttpStatus.NOT_FOUND.value()) {
+      return DriveContent.none(DriveContent.Status.MISSING);
+    }
+    if (status == HttpStatus.FORBIDDEN.value()) {
+      // Drive also answers 403 when the app asks too often, so the reason decides.
+      String body =
+          new String(response.getBody().readNBytes(MAX_ERROR_BYTES), StandardCharsets.UTF_8);
+      if (body.contains("cannotDownload") || body.contains("cannotExport")) {
+        return DriveContent.none(DriveContent.Status.BLOCKED);
+      }
+      if (body.contains("exportSizeLimitExceeded")) {
+        return DriveContent.none(DriveContent.Status.TOO_LARGE);
+      }
+    }
+    throw new RecipesUnavailableException("Drive answered with status " + status, null);
   }
 
   /**

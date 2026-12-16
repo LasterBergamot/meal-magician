@@ -975,6 +975,12 @@ Appendix D; the routes are in `assistant/internal/AssistantController`.
   of ingredients; while there is one, the line `#assistant-new-meals` in the footer (and the replace
   confirm) says how many meals accepting makes. If a recipe cannot become a meal, the answer is the
   unchanged draft with an alert that says why (422).
+- **Fill in from the recipe (#231).** The meal form has an empty place (`#recipe-fill-slot`) that loads
+  `/assistant/recipes/entry`. The button (`assistant/_recipe_fill.jte`) shows only while a recipe chip is in
+  the form, sends only the linked files, and with several asks which one to read. The answer lists what was
+  found; the Alpine component `recipeFill` hands the names to the fields as a `propose` event, and
+  `combobox` and `tagSuggest` add what they do not have yet (a suggested chip has a dashed border). Nothing
+  typed is lost and nothing is saved. Errors have no "Try again" button, which would submit the meal form.
 - **Recipes in the pick sheet and the occasion menu (#229).** A recipe file without a meal is a dashed row
   or card with the same badge. Choosing it posts to `/assistant/slot/recipe` or
   `/assistant/occasions/{id}/recipes`, which makes the meal and plans it in one step and redirects like the

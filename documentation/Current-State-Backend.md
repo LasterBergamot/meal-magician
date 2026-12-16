@@ -28,7 +28,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   - **Drive client.** `GoogleDriveGateway` (a `RestClient` with connect and read timeouts of
     `mm.recipes.timeout`, token from the runtime account through Google's application default
     credentials with the `drive.readonly` scope, renewed by the library from Google's `expires_in`)
-    only sends `GET` to `/drive/v3/files` and `/drive/v3/files/{id}`; it never downloads content.
+    only sends `GET` to `/drive/v3/files` and `/drive/v3/files/{id}`. Only `content` reads what is in a file.
     Query text is escaped; pages are followed (1000 a page, at most 50 parents a query, text matches
     at most 3 pages). Every failure is a `RecipesUnavailableException` with the status only.
     `FakeDriveGateway` (`fake-drive` profile) replaces it for tests and demos.
@@ -157,6 +157,15 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     and otherwise the idea keeps the file in `assistant_draft_item.idea_recipe_file_id` (V17) under the
     file's own name, without the model's tags and ingredients. A draft keeps at most 10, next to the 5
     ideas; a slot suggestion has 3 picks in all, an occasion menu up to 6 recipes.
+  - **Reading one recipe (#231).** `RecipeService.read(userId, householdId, fileId)` answers a
+    `RecipeContent`: text (a Google Doc through `/export`, a `.docx` through `WordText`), the bytes of a PDF,
+    JPEG or PNG (`alt=media`), or an `Unreadable` with its reason. The file must be in the household's own
+    list first. Reading stops at 10 MB whatever the length header says, with its own time limit
+    (`mm.recipes.content-timeout`, 20 s). `WordText` limits the entries (1,000) and the unpacked size (20 MB)
+    and refuses a document type declaration. `RecipeReader` checks the allowance before the download, sends
+    the recipe in one call **without tools**, with the household's own tags to prefer, and cleans the answer
+    with the limits of draft ideas. `AssistantRecipeController` serves `/assistant/recipes/entry` (204 while
+    the assistant or the recipes are off) and `/assistant/recipes/read`. Nothing is stored.
   - **Making the meal.** `RecipeMeals` looks the file up in the household's folder **before** the
     transaction (Drive may be slow) and creates the meal (name, file, nothing guessed) inside it, or takes
     the meal that uses the file by now. `addIdeaToLibrary`, `accept`, `planRecipe` and `addMenuRecipe` use

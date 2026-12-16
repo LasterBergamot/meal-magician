@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -31,8 +33,8 @@ import org.springframework.web.util.UriUtils;
 
 /**
  * The real Drive client against a mock server: never Google. Every request it makes is recorded and
- * checked: only {@code GET}, only {@code /drive/v3/files} and {@code /drive/v3/files/{id}}, never
- * {@code alt=media} and never an {@code /export} route.
+ * checked: only {@code GET}, only {@code /drive/v3/files} and {@code /drive/v3/files/{id}}, and
+ * {@code alt=media} or an {@code /export} route only when one file's content is asked for.
  */
 class GoogleDriveGatewayTest {
 
@@ -48,7 +50,8 @@ class GoogleDriveGatewayTest {
     server
         .expect(ExpectedCount.manyTimes(), requests::add)
         .andRespond(request -> answers.removeFirst().createResponse(request));
-    return new GoogleDriveGateway(builder.build(), () -> "test-token", properties);
+    RestClient client = builder.build();
+    return new GoogleDriveGateway(client, client, () -> "test-token", properties);
   }
 
   private static RecipesProperties properties(int maxFiles, int maxFolders) {
@@ -56,6 +59,7 @@ class GoogleDriveGatewayTest {
         true,
         "x",
         Duration.ofSeconds(5),
+        Duration.ofSeconds(20),
         Duration.ofMinutes(10),
         Duration.ofMinutes(1),
         maxFiles,
@@ -325,7 +329,7 @@ class GoogleDriveGatewayTest {
   }
 
   @Test
-  void everyRequestIsAGetOfFilesAndNeverDownloadsOrExports() {
+  void everyOtherRequestIsAGetOfFilesAndNeverDownloadsOrExports() {
     answer("{\"id\":\"" + ID + "\",\"name\":\"n\",\"mimeType\":\"m\"}");
     answer("{\"nextPageToken\":\"x\",\"files\":[{\"id\":\"file-id-0001\"}]}");
     answer("{}");
@@ -344,6 +348,83 @@ class GoogleDriveGatewayTest {
       assertThat(uri.getRawQuery()).doesNotContain("alt=");
       assertThat(param(request, "alt")).isNull();
     }
+  }
+
+  @Test
+  void aGoogleDocIsExportedAsPlainText() {
+    answers.add(MockRestResponseCreators.withSuccess("Só, bors", MediaType.TEXT_PLAIN));
+
+    DriveContent content = gateway.content(ID, GoogleDriveGateway.GOOGLE_DOC, 100);
+
+    assertThat(content.status()).isEqualTo(DriveContent.Status.OK);
+    assertThat(content.bytes()).isNotEmpty();
+    ClientHttpRequest request = requests.get(0);
+    assertThat(request.getMethod()).isEqualTo(HttpMethod.GET);
+    assertThat(request.getURI().getRawPath()).isEqualTo("/drive/v3/files/" + ID + "/export");
+    assertThat(param(request, "mimeType")).isEqualTo("text/plain");
+    assertThat(request.getHeaders().getFirst("Authorization")).isEqualTo("Bearer test-token");
+  }
+
+  @Test
+  void anyOtherFileIsDownloadedUpToTheLimitWhateverTheLengthHeaderSays() {
+    for (int size : new int[] {10, 11}) {
+      HttpHeaders lies = new HttpHeaders();
+      lies.setContentLength(1);
+      answers.add(
+          MockRestResponseCreators.withSuccess(new byte[size], MediaType.APPLICATION_PDF)
+              .headers(lies));
+    }
+
+    DriveContent atTheLimit = gateway.content(ID, "application/pdf", 10);
+    DriveContent overTheLimit = gateway.content(ID, "application/pdf", 10);
+
+    assertThat(atTheLimit.bytes()).hasSize(10);
+    assertThat(overTheLimit.status()).isEqualTo(DriveContent.Status.TOO_LARGE);
+    assertThat(overTheLimit.bytes()).isEmpty();
+    assertThat(requests.get(0).getURI().getRawPath()).isEqualTo("/drive/v3/files/" + ID);
+    assertThat(param(requests.get(0), "alt")).isEqualTo("media");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "404, notFound, MISSING",
+    "403, cannotDownloadFile, BLOCKED",
+    "403, cannotExportFile, BLOCKED",
+    "403, exportSizeLimitExceeded, TOO_LARGE"
+  })
+  void aRefusedContentSaysWhy(int status, String reason, DriveContent.Status expected) {
+    answers.add(
+        MockRestResponseCreators.withStatus(HttpStatus.valueOf(status))
+            .body("{\"error\":{\"errors\":[{\"reason\":\"" + reason + "\"}]}}"));
+
+    assertThat(gateway.content(ID, "application/pdf", 10).status()).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"403, userRateLimitExceeded", "500, backendError"})
+  void anyOtherContentFailureIsUnavailableWithTheStatusOnly(int status, String reason) {
+    answers.add(MockRestResponseCreators.withStatus(HttpStatus.valueOf(status)).body(reason));
+
+    assertThatThrownBy(() -> gateway.content(ID, "application/pdf", 10))
+        .isInstanceOf(RecipesUnavailableException.class)
+        .hasMessage("Drive answered with status " + status)
+        .hasNoCause();
+  }
+
+  @Test
+  void aNetworkFailureWhileReadingContentIsUnavailableWithoutTheCause() {
+    answers.add(MockRestResponseCreators.withException(new IOException("secret-detail")));
+
+    assertThatThrownBy(() -> gateway.content(ID, "application/pdf", 10))
+        .isInstanceOf(RecipesUnavailableException.class)
+        .hasMessage("Drive did not answer")
+        .hasNoCause();
+  }
+
+  @Test
+  void aContentNeverPrintsItself() {
+    assertThat(DriveContent.of("secret".getBytes(StandardCharsets.UTF_8)))
+        .hasToString("DriveContent[OK, 6 bytes]");
   }
 
   @Test

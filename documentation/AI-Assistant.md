@@ -18,6 +18,7 @@ a person presses a button.
 | Plan page, meal picker, "Ask the wizard for ideas" | Up to three library meals or recipes for that one slot. Choosing one plans it. |
 | Wizard tab (`/assistant`) | A chat about food, ingredients, the season in Hungary, menus and your own history. It politely declines anything else. The conversation lives in your browser session only. |
 | An occasion's page, "Menüjavaslat" | Up to six library meals, six recipes and three new ideas for the occasion's menu, based on earlier occasions of the same kind. |
+| The meal form, "Fill in from the recipe" | Ingredients and tags from one linked recipe file, put into the form for you to check. Nothing is kept until you save the meal. |
 
 Three words you will meet:
 
@@ -48,7 +49,7 @@ What leaves the app for Google Vertex AI (Gemini) in a request:
   embedded for the meal search);
 - whether a meal has a recipe, and the **names** of its recipe files (at most 5 per meal, cut to
   100 characters, on one line). The names are quoted text, like meal names. The files' contents are
-  never read or sent, and the recipe files are not part of the meal search text;
+  sent only when a person asks to read one (below), and the recipe files are not part of the meal search text;
 - while a [[Recipes]] folder is connected: the **names of files in that folder**, also of files that no meal
   uses yet, when they match what the assistant searches for (at most 15 per search) or when it asks for
   recipes without a meal (at most 40). The request form and the chat page say so;
@@ -66,6 +67,20 @@ by the text inside the files. Google Drive does that search, so the words the as
 and the answer is only a list of names. "Mit főzzek tejfölből?" therefore finds a recipe that mentions
 "tejföl", but the assistant does not know the rest of that recipe. If Drive does not answer, it says that it
 could not look.
+
+**Reading one recipe.** This is the only time the **contents** of a recipe file go to Google Gemini: when a
+person presses "Fill in from the recipe" on the meal form (the note next to the button says so). The app
+fetches that one file from Drive and asks the model for its ingredients and a few tags. Nothing is read in the
+background, and drafts and the chat do not open files.
+
+- It reads Google Docs, PDFs, Word files (`.docx`), JPEG and PNG pictures of up to 10 MB. From a text only
+  the first 30,000 characters are used.
+- What the meal already has stays. New ingredients are added with a dashed border and new tags behind the
+  others. A photo can be misread, so check them.
+- The file is forgotten after the call: it is not stored and not logged.
+- A recipe is somebody's text and could try to give the model orders. The call has no tools, so the model can
+  look nothing up and change nothing; its answer is only two lists of names, cleaned by the app.
+- Each read counts towards the monthly allowance, which is checked before the file is fetched.
 
 Things to know:
 
@@ -104,7 +119,7 @@ cents per month.
   asks again until the model answers with text, at most 12 calls per request. A whole request may take
   at most 120 seconds (`mm.ai.request-timeout`), whatever the number of calls; the call that would run
   past it is cut short and the member gets the usual "assistant unavailable" answer. Each call is
-  metered separately, so the spend cap (**$5 per household and month**, `mm.ai.monthly-cap-usd`) counts
+  metered separately, so the spend cap (**$10 per household and month**, `mm.ai.monthly-cap-usd`) counts
   all of them.
 
 ## How to turn it off

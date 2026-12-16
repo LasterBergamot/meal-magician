@@ -7,15 +7,19 @@ import hu.lasterbergamot.mealmagician.household.CurrentHousehold;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.OwnerOnlyException;
 import hu.lasterbergamot.mealmagician.recipes.internal.ConnectedFolder;
+import hu.lasterbergamot.mealmagician.recipes.internal.DriveContent;
 import hu.lasterbergamot.mealmagician.recipes.internal.DriveFolder;
 import hu.lasterbergamot.mealmagician.recipes.internal.DriveGateway;
 import hu.lasterbergamot.mealmagician.recipes.internal.FolderLinks;
+import hu.lasterbergamot.mealmagician.recipes.internal.GoogleDriveGateway;
 import hu.lasterbergamot.mealmagician.recipes.internal.IndexedFile;
 import hu.lasterbergamot.mealmagician.recipes.internal.RecipeFolderStore;
 import hu.lasterbergamot.mealmagician.recipes.internal.RecipeIndex;
 import hu.lasterbergamot.mealmagician.recipes.internal.RecipeRanking;
 import hu.lasterbergamot.mealmagician.recipes.internal.RecipesProperties;
 import hu.lasterbergamot.mealmagician.recipes.internal.Snapshot;
+import hu.lasterbergamot.mealmagician.recipes.internal.WordText;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -62,6 +66,16 @@ public class RecipeService {
 
   /** The longest search text used; more is cut, so a query cannot grow without bound. */
   private static final int QUERY_MAX = 100;
+
+  /** The largest file content read, in bytes: a long scanned PDF fits, a film does not. */
+  static final int CONTENT_MAX = 10 * 1024 * 1024;
+
+  private static final String WORD =
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  /** The types {@link #read} can make something of. */
+  private static final Set<String> READABLE =
+      Set.of(GoogleDriveGateway.GOOGLE_DOC, WORD, "application/pdf", "image/jpeg", "image/png");
 
   /** The shortest text sent to Google: one or two letters would match almost every file. */
   private static final int TEXT_SEARCH_MIN = 3;
@@ -364,6 +378,60 @@ public class RecipeService {
       }
     }
     return found;
+  }
+
+  /**
+   * Reads what is in one recipe file (#231), for a person who asked for exactly that file. The file
+   * must be in the household's own folder: the app's Drive account can read the folders of every
+   * household, so an id alone proves nothing.
+   *
+   * <p>Nothing is kept: every call reads the file again. It can take seconds, so never call it
+   * inside a database transaction.
+   *
+   * @param userId the {@code app_user} id of the person asking
+   * @param householdId the household
+   * @param fileId the Drive file id
+   * @return the text of a Google Doc or a Word file, the bytes of a PDF or a photo, or the reason
+   *     the file was not read
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member
+   * @throws RecipesDisabledException if the module is off
+   */
+  public RecipeContent read(long userId, long householdId, String fileId) {
+    try {
+      RecipeFile file = find(userId, householdId, List.of(fileId)).get(fileId);
+      if (file == null) {
+        return new RecipeContent.Unreadable(RecipeContent.Reason.MISSING);
+      }
+      if (!READABLE.contains(file.mimeType())) {
+        return new RecipeContent.Unreadable(RecipeContent.Reason.UNSUPPORTED);
+      }
+      DriveContent content = drive().content(fileId, file.mimeType(), CONTENT_MAX);
+      return switch (content.status()) {
+        case OK -> contentOf(content.bytes(), file.mimeType());
+        case MISSING -> new RecipeContent.Unreadable(RecipeContent.Reason.MISSING);
+        case BLOCKED -> new RecipeContent.Unreadable(RecipeContent.Reason.BLOCKED);
+        case TOO_LARGE -> new RecipeContent.Unreadable(RecipeContent.Reason.TOO_LARGE);
+      };
+    } catch (RecipesUnavailableException unreachable) {
+      return new RecipeContent.Unreadable(RecipeContent.Reason.UNAVAILABLE);
+    }
+  }
+
+  private static RecipeContent contentOf(byte[] bytes, String mimeType) {
+    Optional<String> text;
+    if (GoogleDriveGateway.GOOGLE_DOC.equals(mimeType)) {
+      text = Optional.of(new String(bytes, StandardCharsets.UTF_8).replace("\uFEFF", "").strip());
+    } else if (WORD.equals(mimeType)) {
+      text = WordText.of(bytes);
+    } else if (bytes.length > 0) {
+      return new RecipeContent.Binary(bytes, mimeType);
+    } else {
+      text = Optional.empty();
+    }
+    return text.filter(found -> !found.isEmpty())
+        .<RecipeContent>map(RecipeContent.Text::new)
+        .orElse(new RecipeContent.Unreadable(RecipeContent.Reason.DAMAGED));
   }
 
   /** The list, or {@code null} when it cannot be had (Drive down and no older list). */

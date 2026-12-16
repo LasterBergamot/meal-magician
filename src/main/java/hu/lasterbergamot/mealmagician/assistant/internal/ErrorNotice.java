@@ -1,6 +1,7 @@
 package hu.lasterbergamot.mealmagician.assistant.internal;
 
 import hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException;
+import hu.lasterbergamot.mealmagician.recipes.RecipeContent;
 import hu.lasterbergamot.mealmagician.shared.web.ViewContext;
 
 /**
@@ -78,5 +79,24 @@ public record ErrorNotice(String kind, String messageKey, String dish, boolean r
           case ARCHIVED -> "assistant.recipe.archived";
         };
     return new ErrorNotice("danger", key, problem.dish(), false);
+  }
+
+  /**
+   * A recipe file could not be read (#231); the meal form is unchanged.
+   *
+   * @param reason why
+   * @return the notice, without a "Try again" button: it would submit the meal form around it
+   */
+  public static ErrorNotice unreadable(RecipeContent.Reason reason) {
+    String key =
+        switch (reason) {
+          case MISSING -> "assistant.fill.missing";
+          case UNSUPPORTED -> "assistant.fill.unsupported";
+          case TOO_LARGE -> "assistant.fill.too-large";
+          case BLOCKED -> "assistant.fill.blocked";
+          case DAMAGED -> "assistant.fill.damaged";
+          case UNAVAILABLE -> "assistant.fill.unavailable";
+        };
+    return new ErrorNotice("warning", key, false);
   }
 }

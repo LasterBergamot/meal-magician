@@ -69,7 +69,8 @@ class AssistantServiceTest {
             Duration.ofSeconds(1),
             Duration.ofSeconds(120),
             "food-and-plan");
-    return new AssistantService(on, ledger, households, drafts, absentProvider(), absentProvider());
+    return new AssistantService(
+        on, ledger, households, drafts, absentProvider(), absentProvider(), absentProvider());
   }
 
   @Test
