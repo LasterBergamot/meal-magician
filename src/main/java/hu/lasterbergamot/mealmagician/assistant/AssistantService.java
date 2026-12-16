@@ -4,7 +4,9 @@ import hu.lasterbergamot.mealmagician.assistant.internal.AiProperties;
 import hu.lasterbergamot.mealmagician.assistant.internal.ChatService;
 import hu.lasterbergamot.mealmagician.assistant.internal.DraftService;
 import hu.lasterbergamot.mealmagician.assistant.internal.MenuSuggester;
+import hu.lasterbergamot.mealmagician.assistant.internal.RecipeReader;
 import hu.lasterbergamot.mealmagician.assistant.internal.UsageLedger;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.planning.CopyMode;
 import hu.lasterbergamot.mealmagician.planning.SlotType;
@@ -35,6 +37,7 @@ public class AssistantService {
   private final ObjectProvider<DraftService> drafts;
   private final ObjectProvider<ChatService> chats;
   private final ObjectProvider<MenuSuggester> menus;
+  private final ObjectProvider<RecipeReader> readers;
 
   /**
    * Creates the service.
@@ -45,6 +48,7 @@ public class AssistantService {
    * @param drafts the draft logic, which exists only while the assistant is on
    * @param chats the chat logic, which exists only while the assistant is on
    * @param menus the occasion menu logic, which exists only while the assistant is on
+   * @param readers reads one recipe file, and exists only while the assistant is on
    */
   public AssistantService(
       AiProperties properties,
@@ -52,13 +56,15 @@ public class AssistantService {
       HouseholdService households,
       ObjectProvider<DraftService> drafts,
       ObjectProvider<ChatService> chats,
-      ObjectProvider<MenuSuggester> menus) {
+      ObjectProvider<MenuSuggester> menus,
+      ObjectProvider<RecipeReader> readers) {
     this.properties = properties;
     this.ledger = ledger;
     this.households = households;
     this.drafts = drafts;
     this.chats = chats;
     this.menus = menus;
+    this.readers = readers;
   }
 
   /**
@@ -369,6 +375,52 @@ public class AssistantService {
       List<String> tags,
       List<String> ingredients) {
     return menuLogic().addIdea(userId, householdId, occasionId, name, tags, ingredients);
+  }
+
+  /**
+   * Reads one recipe file and proposes ingredients and tags for the meal (#231). Its content goes
+   * to Google's model, so call it only when a person asks for that file. Nothing is saved.
+   *
+   * @param userId the {@code app_user} id of the person asking
+   * @param householdId the household
+   * @param locale the language of the proposed names
+   * @param fileId the recipe file; it must be in the household's connected folder
+   * @return the proposal, for the person to check
+   * @throws AssistantDisabledException if the assistant is switched off
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member
+   * @throws RecipeUnreadableException if the file is not there or cannot be read
+   * @throws SpendCapExceededException if the household has used up its allowance; nothing was
+   *     downloaded
+   * @throws ModelUnavailableException if the model failed
+   */
+  public RecipeProposal readRecipe(long userId, long householdId, Locale locale, String fileId) {
+    return reader().read(userId, householdId, locale, fileId);
+  }
+
+  /**
+   * The names of linked recipe files, for a person who must say which one to read (#231).
+   *
+   * @param userId the {@code app_user} id of the person asking
+   * @param householdId the household
+   * @param fileIds the recipe files
+   * @return the ones in the household's connected folder; never empty
+   * @throws AssistantDisabledException if the assistant is switched off
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member
+   * @throws RecipeUnreadableException if none is in the folder, or Drive cannot be asked
+   */
+  public List<RecipeFile> linkedRecipes(long userId, long householdId, List<String> fileIds) {
+    return reader().files(userId, householdId, fileIds);
+  }
+
+  /** The recipe reader, which only exists while the assistant is on. */
+  private RecipeReader reader() {
+    RecipeReader logic = readers.getIfAvailable();
+    if (logic == null) {
+      throw new AssistantDisabledException();
+    }
+    return logic;
   }
 
   /** The occasion menu logic, which only exists while the assistant is on. */

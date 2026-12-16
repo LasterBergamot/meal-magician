@@ -72,8 +72,11 @@ paths:
     otherwise anyone who knew a folder's link could list its file names. A plain member gets 403
     (`OwnerOnlyException`); a folder connected to another household is `TAKEN` (unique key).
   - **The one client:** `GoogleDriveGateway` only sends `GET` to `/drive/v3/files` and
-    `/drive/v3/files/{id}` with the `drive.readonly` scope; file contents are never downloaded (no
-    `alt=media`, no `/export`). The token is the runtime account's own (no key). Search text goes to
+    `/drive/v3/files/{id}` with the `drive.readonly` scope. Only `content` reads what is in a
+    file (`alt=media`, `/export`), for `RecipeService.read`: one file, when a person asks (#231), after the
+    check that it is in the household's own list, at most 10 MB, never stored or logged. Word files are
+    untrusted archives (`WordText` limits entries and size and refuses a DTD). The content goes to the
+    model in a call **without tools**, because a recipe can hold text written to steer it. The token is the runtime account's own (no key). Search text goes to
     Google inside the query (escaped).
   - **Privacy:** file names, search text, folder ids and addresses are never logged and never put in
     an exception message (a Drive failure is `RecipesUnavailableException` with the status at

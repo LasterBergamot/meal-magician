@@ -74,6 +74,12 @@ class ScriptedChatModel implements ChatModel {
   /** Part of the system prompt of an occasion menu. */
   static final String MENU_MARK = "suggest a menu for ONE occasion";
 
+  /** Part of the system prompt that reads one recipe file (#231). */
+  static final String RECIPE_MARK = "You read ONE recipe";
+
+  private static final String RECIPE_ANSWER =
+      "{\"ingredients\":[\"krumpli\",\"tojás\",\"kolbász\"],\"tags\":[\"egytálétel\"]}";
+
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private volatile Duration delay;
   private volatile boolean failing;
@@ -81,6 +87,7 @@ class ScriptedChatModel implements ChatModel {
   private final List<String> prompts = new CopyOnWriteArrayList<>();
   private volatile String chatReply;
   private volatile String menuReply;
+  private volatile String recipeReply = RECIPE_ANSWER;
   private volatile boolean menuInvalidId;
 
   /**
@@ -90,6 +97,15 @@ class ScriptedChatModel implements ChatModel {
    */
   ScriptedChatModel(Duration delay) {
     this.delay = delay;
+  }
+
+  /**
+   * Sets the answer to "read this recipe", which is otherwise always the same dish.
+   *
+   * @param recipeReply the raw answer, which need not be JSON
+   */
+  void setRecipeReply(String recipeReply) {
+    this.recipeReply = recipeReply;
   }
 
   /**
@@ -179,6 +195,7 @@ class ScriptedChatModel implements ChatModel {
     delay = Duration.ZERO;
     failing = false;
     ideaReason = "Light and seasonal.";
+    recipeReply = RECIPE_ANSWER;
   }
 
   @Override
@@ -200,7 +217,9 @@ class ScriptedChatModel implements ChatModel {
     String system = prompt.getInstructions().getFirst().getText();
     boolean hungarian = system.contains("in Hungarian");
     String answer;
-    if (system.contains(CHAT_MARK)) {
+    if (system.contains(RECIPE_MARK)) {
+      answer = recipeReply;
+    } else if (system.contains(CHAT_MARK)) {
       answer = chatReply != null ? chatReply : "Scripted answer: " + requestText;
     } else if (system.contains(MENU_MARK)) {
       answer = menuReply != null ? menuReply : menuAnswer(libraryIds(prompt), recipeCode(prompt));

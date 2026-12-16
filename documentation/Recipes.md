@@ -35,6 +35,9 @@ decides who may open it. A member without access sees the file's name, but Drive
   meal uses, and **Make a meal** starts a new meal from one of them.
 - **On a meal's page**, "Add recipe" links a file at once. **On the meal form**, the recipe field does the
   same and first suggests files that look like the meal's name.
+- **Fill in from the recipe** (on the meal form, while the [[AI Assistant]] is on): it reads a linked file and
+  adds its ingredients and a few tags to the form. Check them, then save. It can read Google Docs, PDFs, Word
+  files (`.docx`), JPEG and PNG pictures of up to 10 MB, unless the file's owner has switched off downloading.
 - **The [[AI Assistant]]** can suggest recipes that have no meal yet, for a week, a slot or an occasion. It
   makes the meal, with the file linked, only when you accept or choose the suggestion.
 - A meal can have up to **10** recipe files. On the weekly plan and in an occasion's menu a book icon opens
@@ -60,11 +63,13 @@ Things that may surprise you:
 ## What the app can and cannot see
 
 - The app's account can technically **read everything in the connected folder**. Keep only recipes in it.
-- The app asks Google only for names, types and folders. It **never downloads or stores a file's contents**.
+- The app asks Google for names, types and folders. It reads what is **inside** a file only when somebody
+  presses "Fill in from the recipe" for that file, and it never stores a copy.
 - **Every member of the household sees the names of all files** in the folder, also of files they cannot open.
 - What you type into a recipe search is sent to Google Drive, to search inside the files. It is not logged.
 - While the [[AI Assistant]] is on, it can search the folder too. The names of the files it finds, also of
-  files that no meal uses, are sent to Google Gemini. It does not get the files' contents or links.
+  files that no meal uses, are sent to Google Gemini, but not their links. The contents of a file go to Gemini only with "Fill in from
+  the recipe".
 - Another household never sees your files, although all folders are shared with the same app account.
 - The public share page and the printed week show no recipes.
 

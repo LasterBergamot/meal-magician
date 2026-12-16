@@ -226,6 +226,9 @@ public final class TenantEndpoints {
               POST,
               "/assistant/occasions/{occasionId}/recipes",
               w -> Map.of("occasionId", w.homeOccasionId())),
+          // reading a recipe into the meal form (#231): the file must be in the own folder
+          TenantEndpoint.forMembers(GET, "/assistant/recipes/entry", w -> NONE),
+          TenantEndpoint.forMembers(POST, "/assistant/recipes/read", w -> NONE),
           // the recipe picker's list (#199): every member may search the household's recipe folder
           TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE),
           TenantEndpoint.forMembers(GET, "/recipes", w -> NONE),

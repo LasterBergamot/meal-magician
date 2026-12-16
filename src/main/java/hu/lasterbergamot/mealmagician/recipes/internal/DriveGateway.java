@@ -6,9 +6,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The one door to Google Drive. Every call is a metadata read: file contents are never downloaded.
- * There are two implementations, {@link GoogleDriveGateway} (the real one) and {@link
- * FakeDriveGateway} (the {@code fake-drive} profile, for tests and demos).
+ * The one door to Google Drive. Every call only reads, and every call but {@link #content} reads
+ * names and types only. There are two implementations, {@link GoogleDriveGateway} (the real one)
+ * and {@link FakeDriveGateway} (the {@code fake-drive} profile, for tests and demos).
  *
  * <p>Every failure (Drive unreachable, a timeout, an unexpected status, an unreadable answer) is a
  * {@link hu.lasterbergamot.mealmagician.catalog.RecipesUnavailableException} whose message holds
@@ -50,6 +50,20 @@ public interface DriveGateway {
    * @throws hu.lasterbergamot.mealmagician.catalog.RecipesUnavailableException if Drive fails
    */
   Set<String> textMatches(String text);
+
+  /**
+   * Reads one file's content (#231): a Google Doc as plain text, anything else as it is. The
+   * content is untrusted and belongs to a person, so it must not be stored or logged. The caller
+   * must have checked that the file is in the household's own folder: the app's account can read
+   * every household's files.
+   *
+   * @param id the Drive file id
+   * @param mimeType the file's type, which decides between exporting and downloading
+   * @param maxBytes the most bytes to read; reading stops there, whatever size Drive announces
+   * @return the content, or why there is none
+   * @throws hu.lasterbergamot.mealmagician.catalog.RecipesUnavailableException if Drive fails
+   */
+  DriveContent content(String id, String mimeType, int maxBytes);
 
   /**
    * Whether the person owns the folder. The real gateway compares addresses; the fake accepts

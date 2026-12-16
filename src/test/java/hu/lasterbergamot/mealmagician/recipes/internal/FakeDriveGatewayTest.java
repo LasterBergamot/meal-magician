@@ -72,4 +72,10 @@ class FakeDriveGatewayTest {
         .containsExactly("fakefile-rakottkrumpli", "fakefile-tejfolos");
     assertThat(drive.textMatches("nincsilyen")).isEmpty();
   }
+
+  @Test
+  void aFileThatDoesNotExistHasNoContent() {
+    assertThat(new FakeDriveGateway().content("fakefile-nothere", "application/pdf", 10).status())
+        .isEqualTo(DriveContent.Status.MISSING);
+  }
 }

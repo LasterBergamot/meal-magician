@@ -16,7 +16,7 @@
      under the name (#203): chips carry the Drive file id, show the file's name and cannot be
      invented. There is no ui/ textarea or checkbox yet, so those two controls are drawn here with
      the same tokens as ui/_field (a gap to report to the design system). --%>
-<form id="meal-form" method="post" action="${page.form().action()}" hx-post="${page.form().action()}" hx-target="this" hx-swap="outerHTML" novalidate class="flex flex-col gap-5">
+<form id="meal-form" method="post" action="${page.form().action()}" hx-post="${page.form().action()}" hx-target="this" hx-swap="outerHTML" novalidate class="group/meal flex flex-col gap-5">
   @if(ctx.csrf() != null)
     <input type="hidden" name="_csrf" value="${ctx.csrf().token()}">
   @endif
@@ -39,6 +39,9 @@
       placeholder = ctx.t("meal.form.recipes.search"), chosenLabel = ctx.t("meal.form.recipes.chosen"),
       removeLabel = ctx.t("meal.form.recipes.remove", "{0}"), searchUrl = "/recipes/options", selected = page.form().recipeChips(ctx.t("meal.form.recipes.unknown")),
       allowNew = false, include = "#meal-name", error = page.error("recipes") == null ? null : ctx.t(page.error("recipes")))
+    <%-- "Fill in from the recipe" (#231) belongs to the assistant, which the catalog must not know:
+         the place stays empty while it is off. --%>
+    <div id="recipe-fill-slot" hx-get="/assistant/recipes/entry" hx-trigger="load" hx-target="this" hx-swap="innerHTML" hx-params="none" class="empty:hidden"></div>
   @endif
 
   <div class="flex flex-col gap-1.5">

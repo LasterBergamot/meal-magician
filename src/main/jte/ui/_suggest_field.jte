@@ -21,12 +21,15 @@
      methods only, CSP build) sends only the comma-separated segment under the caret as q, and
      picking a row replaces that segment with the row's exact spelling and adds ", ".
 
+     A "propose" event on the input (detail: a list of values, #231) appends the ones that are not
+     there yet.
+
      id is the input's id and prefixes the list's id (<id>-listbox). name is the form field (posted
      as the whole comma-separated string). value is the typed or stored text; error is an already
      translated message (aria-invalid and a red border); hint is optional help text. listLabel
      names the listbox for screen readers. Texts come from the caller. Tokens only; every class is
      written out in full. --%>
-<div x-data="tagSuggest" x-on:focusout="focusOut" class="flex flex-col gap-1.5">
+<div x-data="tagSuggest" x-on:focusout="focusOut" x-on:propose="propose" class="flex flex-col gap-1.5">
   <label for="${id}" class="text-sm font-extrabold leading-5 text-ink">${label}</label>
 
   <div class="relative">

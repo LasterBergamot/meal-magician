@@ -73,6 +73,7 @@ class AssistantOffPagesTest {
             .andReturn()
             .getResponse();
 
+    mvc.perform(signed(get("/assistant/recipes/entry"))).andExpect(status().isNoContent());
     assertThat(slot.getContentAsString()).isEmpty();
     assertThat(notice.getContentAsString()).isEmpty();
   }
@@ -86,6 +87,8 @@ class AssistantOffPagesTest {
     mvc.perform(signed(get("/assistant/drafts/1"))).andExpect(status().isNotFound());
     mvc.perform(signed(post("/assistant/drafts/1/accept"))).andExpect(status().isNotFound());
     mvc.perform(signed(post("/assistant/slot").param("date", "2026-11-02")))
+        .andExpect(status().isNotFound());
+    mvc.perform(signed(post("/assistant/recipes/read").param("recipes", "fakefile-lecso")))
         .andExpect(status().isNotFound());
   }
 

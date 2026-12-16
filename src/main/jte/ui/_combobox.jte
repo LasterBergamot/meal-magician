@@ -37,10 +37,12 @@
      an htmx selector of one more field to send with each search, or null; the recipe picker sends
      the meal's name (#meal-name) so an empty search can suggest files that look like it. Only that
      one field is sent, never the whole form.
+     A "propose" event on the input (detail: a list of values, #231) adds the ones that are not there
+     yet as chips with a dashed border (data-suggested).
      Texts come from the caller: label, hint (or null), placeholder, chosenLabel (names the chip
      list), removeLabel (a text with {0} for the chip's text). Tokens only; every class is written
      out in full. --%>
-<div x-data="combobox" x-on:focusout="focusOut" class="flex flex-col gap-1.5" data-strict="${!allowNew}">
+<div x-data="combobox" x-on:focusout="focusOut" x-on:propose="propose" class="flex flex-col gap-1.5" data-strict="${!allowNew}">
   <label for="${id}" class="text-sm font-extrabold leading-5 text-ink">${label}</label>
 
   <ul x-ref="chips" x-on:click="removeChip" aria-label="${chosenLabel}" class="flex flex-wrap gap-2 not-has-[li]:hidden">

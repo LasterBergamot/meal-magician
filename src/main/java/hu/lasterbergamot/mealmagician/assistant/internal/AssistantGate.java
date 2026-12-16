@@ -16,18 +16,20 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * ({@code mm.ai.enabled=false}, the default).
  *
  * <p>The routes that other modules' pages load on their own (the plan page's "Suggest my week"
- * button, the pick sheet's "ask the wizard" row, the "accepted" notice) answer {@code 204 No
- * Content} with no body, which htmx swaps in as nothing, so the host page shows no button, no hint
- * and no error. Every other route answers 404, exactly like a page that does not exist. Doing it in
- * an interceptor means no handler can forget the check, and it runs before the controller's
- * arguments are resolved, so nothing is read for a request that is going to be refused.
+ * button, the pick sheet's "ask the wizard" row, the "accepted" notice, the meal form's "Fill in
+ * from the recipe" button) answer {@code 204 No Content} with no body, which htmx swaps in as
+ * nothing, so the host page shows no button, no hint and no error. Every other route answers 404,
+ * exactly like a page that does not exist. Doing it in an interceptor means no handler can forget
+ * the check, and it runs before the controller's arguments are resolved, so nothing is read for a
+ * request that is going to be refused.
  */
 @Configuration(proxyBeanMethods = false)
 class AssistantGate implements WebMvcConfigurer {
 
   /** The routes a host page loads by itself; they answer 204 while the assistant is off. */
   private static final Set<String> QUIET_GET_PATHS =
-      Set.of("/assistant/entry", "/assistant/slot", "/assistant/notice");
+      Set.of(
+          "/assistant/entry", "/assistant/slot", "/assistant/notice", "/assistant/recipes/entry");
 
   /** The occasion page's "Suggest a menu" loader (#161), which is quiet too. */
   private static final Pattern QUIET_OCCASION_ENTRY =

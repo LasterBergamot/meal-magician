@@ -71,4 +71,9 @@ final class ScriptedDrive implements DriveGateway {
   public Set<String> textMatches(String text) {
     return Set.of();
   }
+
+  @Override
+  public DriveContent content(String id, String mimeType, int maxBytes) {
+    return DriveContent.none(DriveContent.Status.MISSING);
+  }
 }

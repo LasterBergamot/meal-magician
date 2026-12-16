@@ -40,6 +40,7 @@ class RecipeIndexTest {
         true,
         "x",
         Duration.ofSeconds(5),
+        Duration.ofSeconds(20),
         Duration.ofMinutes(10),
         Duration.ofMinutes(1),
         maxFiles,

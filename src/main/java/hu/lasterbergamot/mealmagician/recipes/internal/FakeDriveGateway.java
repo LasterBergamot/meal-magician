@@ -1,7 +1,9 @@
 package hu.lasterbergamot.mealmagician.recipes.internal;
 
 import hu.lasterbergamot.mealmagician.catalog.RecipesUnavailableException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -68,6 +70,13 @@ public class FakeDriveGateway implements DriveGateway {
   private static final String WORD =
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   private static final String JPEG = "image/jpeg";
+
+  /** A small but real Word file: "Rakott krumpli" and, on the next line, its ingredients. */
+  private static final String WORD_FILE =
+      "UEsDBBQAAAAIAAAAIVxSDyxlXQAAAIUAAAARAAAAd29yZC9kb2N1bWVudC54bWyzKbdKyU8uzU3N"
+          + "K1GoyM3JK7Yqt1UqLcqzKleysym3KgARJXZBidn5JSUK2UWluQU5mTb6IDEQWYCkBiqpo1CSn3V4"
+          + "YbGOQnZ+ThKQUQUUSc1KO7wtB0WfPsJiOwBQSwECFAMUAAAACAAAACFcUg8sZV0AAACFAAAAEQAA"
+          + "AAAAAAAAAAAAgAEAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAAjAAAAAAA";
 
   private final Map<String, Item> items = new LinkedHashMap<>();
 
@@ -138,6 +147,23 @@ public class FakeDriveGateway implements DriveGateway {
       }
     }
     return found;
+  }
+
+  /**
+   * The made-up content of a file: its name and search text as a Google Doc's export, and one fixed
+   * Word file for every Word type. A PDF or a photo is the same text as bytes, which no reader
+   * could open; that is enough, because the scripted model does not look at them.
+   */
+  @Override
+  public DriveContent content(String id, String mimeType, int maxBytes) {
+    Item item = items.get(id);
+    if (item == null) {
+      return DriveContent.none(DriveContent.Status.MISSING);
+    }
+    return DriveContent.of(
+        WORD.equals(mimeType)
+            ? Base64.getDecoder().decode(WORD_FILE)
+            : (item.name() + "\n" + item.text()).getBytes(StandardCharsets.UTF_8));
   }
 
   @Override

@@ -14,6 +14,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     from the runtime itself). {@code ProductionConfigGuard} requires it when the module is on
  * @param timeout how long one call to Drive may take, to connect and to read the answer (default 5
  *     seconds)
+ * @param contentTimeout how long reading one file's content may take (default 20 seconds); longer
+ *     than {@code timeout}, because a scanned recipe can be several megabytes
  * @param indexTtl how long a folder's file list is kept before it is loaded again (default 10
  *     minutes); the folder page has a refresh button for a sooner reload
  * @param emptyIndexTtl how long a list with <em>no</em> file is kept (default 1 minute). A folder
@@ -30,6 +32,7 @@ public record RecipesProperties(
     @DefaultValue("false") boolean enabled,
     @DefaultValue("") String account,
     @DefaultValue("5s") Duration timeout,
+    @DefaultValue("20s") Duration contentTimeout,
     @DefaultValue("10m") Duration indexTtl,
     @DefaultValue("1m") Duration emptyIndexTtl,
     @DefaultValue("2000") int maxFiles,

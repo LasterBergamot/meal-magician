@@ -247,7 +247,7 @@ AI_EMBEDDING_LOCATION=europe-west3 AI_PRICE_IN=... AI_PRICE_OUT=...` (see `.env.
 Recipe files from Google Drive (PLAN.md D34) are **off** until you do this. Off, the app needs no
 Drive setup and `release.yml` passes nothing to Cloud Run. There is no key: the Cloud Run runtime
 account `mm-runtime` reads Drive with its own identity, and the app only reads names and other
-metadata, never the content of a file. What people see and do in the app is on [[Recipes]].
+metadata. The content of a file is read only when a person asks for it ("Fill in from the recipe", #231). What people see and do in the app is on [[Recipes]].
 
 1. **Enable the API** (once): `gcloud services enable drive.googleapis.com --project <project id>`.
 2. **Share the recipe folder** in Google Drive with `mm-runtime@<project id>.iam.gserviceaccount.com`
