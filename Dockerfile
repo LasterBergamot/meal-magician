@@ -9,7 +9,7 @@
 # digest from `docker image inspect eclipse-temurin:25-jdk --format '{{index .RepoDigests 0}}'`
 # (Dependabot's docker ecosystem proposes the same change weekly).
 
-FROM eclipse-temurin:25-jdk@sha256:b8705e936964c228dfce359e63dbf08f6c69cb380ed1d576b1f6b1064f15567d AS build
+FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS build
 # scripts/install-tailwind.sh downloads the Tailwind CLI with curl, which the JDK image lacks.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends curl \
@@ -27,7 +27,7 @@ RUN --mount=type=cache,target=/root/.gradle \
     # Unpack into app.jar + lib/: CDS and AOT caches cannot read the nested jars of a fat jar.
     && java -Djarmode=tools -jar build/libs/app.jar extract --destination /workspace/extracted
 
-FROM eclipse-temurin:25-jre@sha256:a640968ae55027b322cedd5f8228b01a84baff0b9e9360e47601c6a111ba1699
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 # Ubuntu's security updates on top of the pinned base image: the image on Docker Hub can be weeks
 # behind, and the Trivy gate in CI fails on every high finding that already has a fix.
 # `Error-Mode=any` matters: without it `apt-get update` succeeds even when nothing could be
