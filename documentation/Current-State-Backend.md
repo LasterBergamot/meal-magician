@@ -22,7 +22,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   `build/spring-modulith-docs`.
 - **Recipe files from Google Drive (#199), module `recipes`:** a household's owner connects one Drive
   folder (shared with the app's runtime account as Viewer); members search its files and link them to
-  meals (the pages come in #202 to #204). **Off by default** (`mm.recipes.enabled=false`): no Google
+  meals (pages: [[Current State: Frontend]]; for the people who use it: [[Recipes]]). **Off by default** (`mm.recipes.enabled=false`): no Google
   call, no credentials, the quiet fragments (`/recipes/folder`, `/recipes/check`, `/recipes/options`)
   answer 204 and every other `/recipes/**` route 404 (`RecipesGate`).
   - **Drive client.** `GoogleDriveGateway` (a `RestClient` with connect and read timeouts of
@@ -97,7 +97,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     without events or a scheduler:** Cloud Run throttles the CPU after a response and nothing may
     wake the app on a timer (D11), so `sync(userId, householdId)` runs inside the assistant's own
     request. It builds one text per active meal (`MealDocument`: name, tags, ingredients, occasion
-    types, notes, at most 2 000 characters; **no ratings and no recipe link**, so the text changes
+    types, notes, at most 2 000 characters; **no ratings and no recipe files**, so the text changes
     only when the meal does), hashes it with the model id and vector size, and embeds only meals
     whose stored hash differs or is missing, in batches of 50 through `ModelGateway` (so the spend
     cap and timeout apply). Rows of archived or removed meals are deleted; a changed model id or
@@ -273,14 +273,12 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   well, because every meal lookup is scoped by household. Every member may use the library, so
   nothing here is owner-only and nothing answers 403. The pages that call these methods (the
   library, the form, the quick add) are described in [[Current State: Frontend]].
-  - **Data (V6):** `meal` (name up to 200 characters, notes and recipe link up to 2000, `archived`,
+  - **Data (V6):** `meal` (name up to 200 characters, notes up to 2000, `archived`,
     `version` for optimistic locking), `tag` (one set per household; `name_key` is the lower-case
     name, so "Vegan" and "vegan" are one tag) and `meal_tag`. Each `meal_tag` row carries
     `household_id` too, and two composite foreign keys require its meal and its tag to belong to
     that household, so the database itself refuses a link across households.
-  - **Rules** (`MealRules`, package-private): a name is required; a recipe link must be `http` or
-    `https`, because the link is shown as a clickable anchor and a `javascript:` link would run
-    code; blank notes or links are stored as "none"; a tag is 1 to 50 characters. A refused input
+  - **Rules** (`MealRules`, package-private): a name is required; blank notes are stored as "none"; a tag is 1 to 50 characters. A refused input
     throws `InvalidMealException` with a `MealProblem` and nothing is written (not even a tag). The
     pages choose the message for each problem (`MealFormPage`).
   - **Edits** replace the whole tag set by difference: a tag that stays keeps its link row, so the
@@ -356,8 +354,10 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     loser waits for the winner and then simply finds its row. It stays in the caller's
     transaction, so a refused meal leaves no stray tag or ingredient. `PostgresNameRaceTests` forces the
     overlap and fails without the fix.
-  - **Recipe files from Google Drive (V16, #198, Phase 8):** a meal can carry up to 10 Drive files
-    next to its single `recipeUrl` (which stays until #205). The tables are `meal_recipe` (primary key
+  - **Recipe files from Google Drive (V16, #198, Phase 8):** a meal can carry up to 10 Drive files.
+    They replaced the single web link: #205 took `recipeUrl` out of the code, and the unused column
+    `meal.recipe_url` is dropped one release later (#206), because the previous version still runs
+    while a new one starts (D13). The tables are `meal_recipe` (primary key
     `(meal_id, file_id)`, a copy of the file `name` and `mime_type`, `position`, `household_id`, and a
     composite foreign key to `meal`, so the database refuses a link across households) and
     `recipe_folder` (one connected folder per household, used from #199). Public types in `catalog`:

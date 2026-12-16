@@ -44,7 +44,7 @@ class MealIngredientsTest {
 
   private MealView add(String name, String... ingredients) {
     return meals.create(
-        anna, annasHome, new MealDetails(name, null, null, null, null, List.of(ingredients)));
+        anna, annasHome, new MealDetails(name, null, null, null, List.of(ingredients)));
   }
 
   private int count(String sql, Object... args) {
@@ -94,7 +94,7 @@ class MealIngredientsTest {
             anna,
             annasHome,
             omelette.id(),
-            new MealDetails("Omelette", null, null, null, null, List.of("tojás", "tej")));
+            new MealDetails("Omelette", null, null, null, List.of("tojás", "tej")));
 
     assertThat(edited.ingredients()).containsExactly("tej", "tojás");
     assertThat(count("select count(*) from meal_ingredient where meal_id = ?", omelette.id()))
@@ -108,10 +108,7 @@ class MealIngredientsTest {
 
     MealView edited =
         meals.edit(
-            anna,
-            annasHome,
-            omelette.id(),
-            new MealDetails("Omelette", null, null, null, null, null));
+            anna, annasHome, omelette.id(), new MealDetails("Omelette", null, null, null, null));
 
     assertThat(edited.ingredients()).isEmpty();
     assertThat(count("select count(*) from meal_ingredient where meal_id = ?", omelette.id()))
@@ -122,12 +119,11 @@ class MealIngredientsTest {
   void aRefusedIngredientLeavesNothingBehind() {
     List<String> tooMany = IntStream.rangeClosed(1, 31).mapToObj(i -> "item " + i).toList();
 
-    assertThatThrownBy(() ->
-            meals.create(anna, annasHome, new MealDetails("Stew", null, null, null, null, tooMany)))
+    assertThatThrownBy(
+            () -> meals.create(anna, annasHome, new MealDetails("Stew", null, null, null, tooMany)))
         .isInstanceOf(InvalidMealException.class);
     assertThatThrownBy(() ->
-            meals.create(
-                anna, annasHome, new MealDetails("Stew", null, null, null, null, List.of(" "))))
+            meals.create(anna, annasHome, new MealDetails("Stew", null, null, null, List.of(" "))))
         .isInstanceOf(InvalidMealException.class);
 
     assertThat(count("select count(*) from ingredient where household_id = ?", annasHome)).isZero();
@@ -138,7 +134,7 @@ class MealIngredientsTest {
   void aStrangerCannotUseIngredients() {
     assertThatThrownBy(() ->
             meals.create(
-                bela, annasHome, new MealDetails("Stew", null, null, null, null, List.of("liszt"))))
+                bela, annasHome, new MealDetails("Stew", null, null, null, List.of("liszt"))))
         .isInstanceOf(HouseholdNotFoundException.class);
     assertThatThrownBy(() -> meals.ingredientSuggestions(bela, annasHome, "l", 5))
         .isInstanceOf(HouseholdNotFoundException.class);
@@ -204,9 +200,7 @@ class MealIngredientsTest {
   @Test
   void anotherHouseholdsMealsNeverMatchAnIngredientSearch() {
     meals.create(
-        bela,
-        belasHome,
-        new MealDetails("Belas omelette", null, null, null, null, List.of("tojás")));
+        bela, belasHome, new MealDetails("Belas omelette", null, null, null, List.of("tojás")));
     add("Omelette", "liszt");
 
     assertThat(meals.search(anna, annasHome, new MealSearch(null, null, "tojás", false))).isEmpty();
@@ -246,8 +240,7 @@ class MealIngredientsTest {
   @Test
   void anIngredientNotOnAnyMealIsStillSuggestedToItsHousehold() {
     MealView soup = add("Soup", "tökmag");
-    meals.edit(
-        anna, annasHome, soup.id(), new MealDetails("Soup", null, null, null, null, List.of()));
+    meals.edit(anna, annasHome, soup.id(), new MealDetails("Soup", null, null, null, List.of()));
 
     assertThat(meals.ingredientSuggestions(anna, annasHome, "tökm", 5))
         .containsExactly(new IngredientSuggestion("tökmag", true));
@@ -307,7 +300,7 @@ class MealIngredientsTest {
     meals.create(
         bela,
         belasHome,
-        new MealDetails("Belas dish", null, null, null, null, List.of("titkos hozzávaló")));
+        new MealDetails("Belas dish", null, null, null, List.of("titkos hozzávaló")));
 
     assertThat(meals.ingredientSuggestions(anna, annasHome, "titkos", 10)).isEmpty();
     assertThat(meals.ingredientSuggestions(anna, annasHome, "", 50))
@@ -318,8 +311,8 @@ class MealIngredientsTest {
 
   @Test
   void aTagIsCreatedOnceWhenTwoMealsUseItInTheSameTransaction() {
-    meals.create(anna, annasHome, new MealDetails("A", null, null, List.of("Vegán")));
-    meals.create(anna, annasHome, new MealDetails("B", null, null, List.of("vegán")));
+    meals.create(anna, annasHome, new MealDetails("A", null, List.of("Vegán")));
+    meals.create(anna, annasHome, new MealDetails("B", null, List.of("vegán")));
 
     assertThat(count("select count(*) from tag where household_id = ?", annasHome)).isEqualTo(1);
   }

@@ -20,9 +20,7 @@ Planned backend work, by `PLAN.md` phase. Move items to [[Current State: Backend
   [[Current State: Backend]] and [[AI Assistant]]. What is left is not code: the owner runs the eval
   (`task ai:eval`), reads the report and signs off the chat model (D33), then sets the GitHub variables to
   switch the assistant on (Hosting Setup, Part 9).
-- **Phase 8 (next):** recipes from Google Drive (epic #196, decision D34 in `PLAN.md`). The household shares one
-  Drive folder with the app's own Google account, and a meal can link to several files in it. The app stores
-  links, never copies, so Drive keeps deciding who can open a file. `catalog` gets the links on a meal
-  (migration V16, #198); a new module `recipes` holds the Drive client, the connected folder and the search
-  (#199). The assistant learns which meals have a recipe (#201). It replaces the web-link field on a meal
-  (#205, #206) and stays switched off until it is complete.
+- **Phase 8:** recipes from Google Drive (epic #196, decision D34) are built (#197 to #205) and described in
+  [[Current State: Backend]] and [[Recipes]]. What is left: the assistant searching the recipe folder and
+  using its recipes in weekly plans (#229), and dropping the unused column `meal.recipe_url` (#206), one
+  release after #205 and with the owner's OK, because it deletes data.

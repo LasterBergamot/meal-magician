@@ -89,7 +89,7 @@ class AssistantPagesTest {
   }
 
   private MealView meal(String name) {
-    return meals.create(anna, annasHome, new MealDetails(name, null, null, List.of()));
+    return meals.create(anna, annasHome, new MealDetails(name, null, List.of()));
   }
 
   private ResultActions as(long user, MockHttpServletRequestBuilder request) throws Exception {
@@ -564,7 +564,7 @@ class AssistantPagesTest {
 
   @Test
   void replacingTheWeekClearsWhatWasPlanned() throws Exception {
-    long other = meals.create(anna, annasHome, new MealDetails("Régi", null, null, List.of())).id();
+    long other = meals.create(anna, annasHome, new MealDetails("Régi", null, List.of())).id();
     planning.add(anna, annasHome, MONDAY.plusDays(2), SlotType.BREAKFAST, other, null);
     long id = draftId(draftPage());
 

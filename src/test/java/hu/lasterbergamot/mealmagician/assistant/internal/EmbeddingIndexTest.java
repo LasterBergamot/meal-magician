@@ -80,7 +80,7 @@ class EmbeddingIndexTest {
 
   private static MealView meal(long id, String name, String... ingredients) {
     return new MealView(
-        id, name, null, null, List.of(), List.of(), false, 0L, List.of(ingredients), List.of());
+        id, name, null, List.of(), List.of(), false, 0L, List.of(ingredients), List.of());
   }
 
   @Test

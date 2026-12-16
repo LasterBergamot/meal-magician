@@ -91,7 +91,7 @@ class PostgresNameRaceTests extends AbstractPostgresIntegrationTest {
 
     raceAgainstOpenTransaction(
         () -> writer.ingredient(home, "tojas", "tojas"),
-        new MealDetails("Omelette", null, null, null, null, List.of("Tojás")));
+        new MealDetails("Omelette", null, null, null, List.of("Tojás")));
 
     assertThat(
             jdbc.queryForObject(
@@ -111,7 +111,7 @@ class PostgresNameRaceTests extends AbstractPostgresIntegrationTest {
 
     raceAgainstOpenTransaction(
         () -> writer.tag(home, "vegan", "vegan"),
-        new MealDetails("Lentil soup", null, null, List.of("Vegan")));
+        new MealDetails("Lentil soup", null, List.of("Vegan")));
 
     assertThat(
             jdbc.queryForObject(

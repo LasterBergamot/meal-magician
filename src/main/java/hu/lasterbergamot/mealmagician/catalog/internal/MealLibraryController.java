@@ -79,7 +79,7 @@ class MealLibraryController {
   }
 
   /**
-   * Shows one meal with its notes, recipe link, tags, ingredients and occasion types.
+   * Shows one meal with its notes, tags, ingredients and occasion types.
    *
    * @param user the signed-in person
    * @param household the household of the request

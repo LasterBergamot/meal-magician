@@ -260,7 +260,6 @@ public class DraftService {
             new MealDetails(
                 idea.getIdeaName(),
                 null,
-                null,
                 DraftValidator.split(idea.getIdeaTags()),
                 null,
                 DraftValidator.split(idea.getIdeaIngredients())));

@@ -25,6 +25,5 @@ Planned UI work (JTE + htmx + Alpine + Tailwind), by `PLAN.md` phase. Move items
 - **Phase 7:** done (#160, #161), see [[Current State: Frontend]]. What is left is the owner's check of
   the drafts and the chat page on a phone, in both themes (two gold marks on the chat page), once the
   assistant is switched on.
-- **Phase 8 (next):** recipes from Google Drive (epic #196): a recipe icon on the weekly plan, the occasions and
-  the library cards (#200), a "Recipe folder" card on the household page (#202), finding and linking recipes
-  on the meal form and the meal page (#203), and a Recipes page that shows which files no meal uses yet (#204).
+- **Phase 8:** done (#200, #202 to #205), see [[Current State: Frontend]] and [[Recipes]]. What is left is the
+  rest of the owner's phone checks (#206).

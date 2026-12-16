@@ -68,7 +68,7 @@ class MealPagesTest {
   }
 
   private MealView add(String name, String... tags) {
-    return meals.create(anna, annasHome, new MealDetails(name, null, null, List.of(tags)));
+    return meals.create(anna, annasHome, new MealDetails(name, null, List.of(tags)));
   }
 
   // ---- the list ----
@@ -224,25 +224,17 @@ class MealPagesTest {
   // ---- the detail page ----
 
   @Test
-  void theDetailPageShowsEverythingAndOpensTheRecipeSafely() throws Exception {
+  void theDetailPageShowsEverything() throws Exception {
     MealView cake =
         meals.create(
             anna,
             annasHome,
-            new MealDetails(
-                "Cake",
-                "Line one",
-                "https://example.com/cake?a=1&b=2",
-                List.of("sweet"),
-                List.of(OccasionType.BIRTHDAY)));
+            new MealDetails("Cake", "Line one", List.of("sweet"), List.of(OccasionType.BIRTHDAY)));
 
     asAnna(get("/meals/" + cake.id()))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Cake")))
         .andExpect(content().string(containsString("Line one")))
-        .andExpect(content().string(containsString("rel=\"noopener noreferrer\"")))
-        .andExpect(
-            content().string(containsString("href=\"https://example.com/cake?a=1&amp;b=2\"")))
         .andExpect(content().string(containsString("sweet")))
         .andExpect(content().string(containsString("Születésnap")))
         .andExpect(content().string(containsString("/meals/" + cake.id() + "/archive")))
@@ -312,7 +304,6 @@ class MealPagesTest {
             post("/meals")
                 .param("name", "  Chicken paprikash ")
                 .param("notes", "Sour cream at the end")
-                .param("recipeUrl", "https://example.com/paprikash")
                 .param("tags", "dinner, , Hungarian,dinner")
                 .param("occasion", "HOLIDAY", "PARTY"))
         .andExpect(status().isSeeOther())
@@ -322,6 +313,25 @@ class MealPagesTest {
     assertThat(saved.name()).isEqualTo("Chicken paprikash");
     assertThat(saved.tags()).containsExactly("dinner", "Hungarian");
     assertThat(saved.occasionTypes()).containsExactly(OccasionType.HOLIDAY, OccasionType.PARTY);
+  }
+
+  /** During a deploy a tab opened before #205 still posts the web link; it must save as usual. */
+  @Test
+  void anOldFormThatStillSendsAWebLinkIsSavedWithoutIt() throws Exception {
+    asAnna(post("/meals").param("name", "Soup").param("recipeUrl", "javascript:alert(1)"))
+        .andExpect(status().isSeeOther());
+    MealView soup = meals.search(anna, annasHome, new MealSearch("soup", null, false)).get(0);
+
+    asAnna(
+            post("/meals/" + soup.id())
+                .param("version", String.valueOf(soup.version()))
+                .param("name", "Thick soup")
+                .param("recipeUrl", "https://example.com/soup"))
+        .andExpect(status().isSeeOther());
+
+    asAnna(get("/meals/" + soup.id()))
+        .andExpect(content().string(containsString("Thick soup")))
+        .andExpect(content().string(not(containsString("https://example.com/soup"))));
   }
 
   @Test
@@ -344,9 +354,6 @@ class MealPagesTest {
 
   @Test
   void eachRuleBreakShowsItsMessageUnderTheRightField() throws Exception {
-    asAnna(post("/meals").param("name", "Soup").param("recipeUrl", "javascript:alert(1)"))
-        .andExpect(status().isUnprocessableContent())
-        .andExpect(content().string(containsString("id=\"meal-recipe-error\"")));
     asAnna(post("/meals").param("name", "Soup").param("notes", "x".repeat(2001)))
         .andExpect(status().isUnprocessableContent())
         .andExpect(content().string(containsString("id=\"meal-notes-error\"")));
@@ -372,19 +379,13 @@ class MealPagesTest {
         meals.create(
             anna,
             annasHome,
-            new MealDetails(
-                "Cake",
-                "Notes",
-                "https://example.com/c",
-                List.of("a", "b"),
-                List.of(OccasionType.PARTY)));
+            new MealDetails("Cake", "Notes", List.of("a", "b"), List.of(OccasionType.PARTY)));
 
     asAnna(get("/meals/" + cake.id() + "/edit"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("action=\"/meals/" + cake.id() + "\"")))
         .andExpect(content().string(containsString("name=\"version\" value=\"0\"")))
         .andExpect(content().string(containsString("value=\"a, b\"")))
-        .andExpect(content().string(containsString("value=\"https://example.com/c\"")))
         .andExpect(content().string(containsString("value=\"PARTY\" checked")));
   }
 
@@ -418,7 +419,7 @@ class MealPagesTest {
   @Test
   void anEditFromAStaleFormGives409AndASaveIsNotMade() throws Exception {
     MealView stew = add("Stew");
-    meals.edit(anna, annasHome, stew.id(), new MealDetails("Stew by Bela", null, null, null));
+    meals.edit(anna, annasHome, stew.id(), new MealDetails("Stew by Bela", null, null));
 
     asAnna(post("/meals/" + stew.id()).param("version", "0").param("name", "My stew"))
         .andExpect(status().isConflict())
@@ -468,7 +469,7 @@ class MealPagesTest {
   @Test
   void aStaleEditStillKeepsTheChips() throws Exception {
     MealView stew = add("Stew");
-    meals.edit(anna, annasHome, stew.id(), new MealDetails("Stew by Bela", null, null, null));
+    meals.edit(anna, annasHome, stew.id(), new MealDetails("Stew by Bela", null, null));
 
     asAnna(
             post("/meals/" + stew.id())
@@ -483,9 +484,7 @@ class MealPagesTest {
   void anEditReplacesTheIngredients() throws Exception {
     MealView stew =
         meals.create(
-            anna,
-            annasHome,
-            new MealDetails("Stew", null, null, null, null, List.of("Tej", "Vaj")));
+            anna, annasHome, new MealDetails("Stew", null, null, null, List.of("Tej", "Vaj")));
 
     asAnna(
             post("/meals/" + stew.id())
@@ -503,10 +502,8 @@ class MealPagesTest {
     asAnna(get("/meals"))
         .andExpect(content().string(not(containsString("Szűrés hozzávaló szerint"))));
 
-    meals.create(
-        anna, annasHome, new MealDetails("Omelette", null, null, null, null, List.of("Tojás")));
-    meals.create(
-        anna, annasHome, new MealDetails("Pancake", null, null, null, null, List.of("Tej")));
+    meals.create(anna, annasHome, new MealDetails("Omelette", null, null, null, List.of("Tojás")));
+    meals.create(anna, annasHome, new MealDetails("Pancake", null, null, null, List.of("Tej")));
 
     asAnna(get("/meals").param("ingredient", "tojas"))
         .andExpect(content().string(containsString("Szűrés hozzávaló szerint")))

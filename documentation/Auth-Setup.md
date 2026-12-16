@@ -41,6 +41,10 @@ both URIs at once.
 > answers `redirect_uri_mismatch`. Open the project-number address (and bookmark it), or also add
 > the hashed address's `/login/oauth2/code/google` to the client.
 
+**Recipes do not change the sign-in.** Google still asks people only for their name and e-mail. The app
+reads the recipe folder with its own Google account, which the folder is shared with ([[Recipes]]), so
+nobody is asked to give the app access to their Drive.
+
 If the secret ever leaks, rotate it (bottom of this page); both places then get the new one.
 
 ## Step by step: the project and consent screen (once)

@@ -101,7 +101,7 @@ class AssistantToolsTest {
             .create(
                 anna,
                 home,
-                new MealDetails("Stew", "slow", null, List.of("winter"), null, List.of("beef")))
+                new MealDetails("Stew", "slow", List.of("winter"), null, List.of("beef")))
             .id();
     soup = meals.quickAdd(anna, home, "Soup").id();
   }
@@ -345,7 +345,7 @@ class AssistantToolsTest {
         anna,
         home,
         soup,
-        new MealDetails("Soup", null, null, List.of(), List.of(OccasionType.BIRTHDAY), List.of()));
+        new MealDetails("Soup", null, List.of(), List.of(OccasionType.BIRTHDAY), List.of()));
 
     assertThat(tools(anna, home).mealDetails(List.of(soup)))
         .singleElement()

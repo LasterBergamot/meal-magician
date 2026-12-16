@@ -275,8 +275,7 @@ class OccasionPagesTest {
   @Test
   void theMenuListsTheMealsInOrderWithTheirPlace() throws Exception {
     OccasionView created = occasion("Vacsora", today());
-    MealView soup =
-        meals.create(anna, annasHome, new MealDetails("Lencsevleves", null, null, List.of()));
+    MealView soup = meals.create(anna, annasHome, new MealDetails("Lencsevleves", null, List.of()));
     OccasionView withMenu = occasions.addItem(anna, annasHome, created.id(), soup.id());
 
     asAnna(get("/occasions/" + created.id()))
@@ -290,10 +289,8 @@ class OccasionPagesTest {
   @Test
   void theMenuShowsTheRecipeBookBesideAMealWithAFile() throws Exception {
     OccasionView created = occasion("Vacsora", today());
-    MealView soup =
-        meals.create(anna, annasHome, new MealDetails("Lencsevleves", null, null, List.of()));
-    MealView plain =
-        meals.create(anna, annasHome, new MealDetails("Gombaleves", null, null, List.of()));
+    MealView soup = meals.create(anna, annasHome, new MealDetails("Lencsevleves", null, List.of()));
+    MealView plain = meals.create(anna, annasHome, new MealDetails("Gombaleves", null, List.of()));
     meals.addRecipe(
         anna,
         annasHome,

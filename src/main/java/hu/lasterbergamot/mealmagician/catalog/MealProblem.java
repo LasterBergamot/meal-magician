@@ -11,11 +11,6 @@ public enum MealProblem {
   NAME_TOO_LONG,
   /** The notes are longer than 2000 characters. */
   NOTES_TOO_LONG,
-  /**
-   * The recipe link is not an {@code http} or {@code https} address, or is longer than 2000
-   * characters.
-   */
-  RECIPE_URL_INVALID,
   /** A tag name is empty or longer than 50 characters. */
   TAG_INVALID,
   /**

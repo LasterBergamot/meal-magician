@@ -59,7 +59,7 @@ class TagOptionsPageTest {
   }
 
   private void meal(long user, long home, String name, String... tags) {
-    meals.create(user, home, new MealDetails(name, null, null, List.of(tags)));
+    meals.create(user, home, new MealDetails(name, null, List.of(tags)));
   }
 
   // ---- the list ----
@@ -158,8 +158,7 @@ class TagOptionsPageTest {
   @Test
   void theEditFormKeepsTheCommaSeparatedValueInTheField() throws Exception {
     MealView stew =
-        meals.create(
-            anna, annasHome, new MealDetails("Stew", null, null, List.of("vegan", "quick")));
+        meals.create(anna, annasHome, new MealDetails("Stew", null, List.of("vegan", "quick")));
 
     String html =
         mvc.perform(get("/meals/" + stew.id() + "/edit").with(signedInAs(anna)))

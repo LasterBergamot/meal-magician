@@ -31,8 +31,8 @@ class PostgresMealTests extends AbstractPostgresIntegrationTest {
   void searchWithOptionalFiltersWorksOnPostgres() {
     long anna = HouseholdTestSupport.insertUser(jdbc, "pg-meal-anna");
     long home = households.create(anna, "Pg home").id();
-    meals.create(anna, home, new MealDetails("Lentil soup", null, null, List.of("vegan")));
-    meals.create(anna, home, new MealDetails("Pasta", null, null, List.of("quick")));
+    meals.create(anna, home, new MealDetails("Lentil soup", null, List.of("vegan")));
+    meals.create(anna, home, new MealDetails("Pasta", null, List.of("quick")));
     MealView old = meals.quickAdd(anna, home, "Soup of the past");
     meals.archive(anna, home, old.id());
 
@@ -68,7 +68,7 @@ class PostgresMealTests extends AbstractPostgresIntegrationTest {
     long annasHome = households.create(anna, "Fk anna").id();
     long belasHome = households.create(bela, "Fk bela").id();
     long annasStew = meals.quickAdd(anna, annasHome, "Stew").id();
-    meals.create(bela, belasHome, new MealDetails("Pie", null, null, List.of("dessert")));
+    meals.create(bela, belasHome, new MealDetails("Pie", null, List.of("dessert")));
     long belasTag =
         jdbc.queryForObject(
             "select id from tag where household_id = ? and name_key = 'dessert'",
@@ -91,7 +91,7 @@ class PostgresMealTests extends AbstractPostgresIntegrationTest {
     long annasHome = households.create(anna, "Ing fk anna").id();
     long belasHome = households.create(bela, "Ing fk bela").id();
     long annasStew = meals.quickAdd(anna, annasHome, "Stew").id();
-    meals.create(bela, belasHome, new MealDetails("Pie", null, null, null, null, List.of("alma")));
+    meals.create(bela, belasHome, new MealDetails("Pie", null, null, null, List.of("alma")));
     long belasIngredient =
         jdbc.queryForObject(
             "select id from ingredient where household_id = ? and name_key = 'alma'",
@@ -129,7 +129,7 @@ class PostgresMealTests extends AbstractPostgresIntegrationTest {
     long anna = HouseholdTestSupport.insertUser(jdbc, "pg-ing-anna");
     long home = households.create(anna, "Ing anna").id();
     meals.create(
-        anna, home, new MealDetails("Omelette", null, null, null, null, List.of("Tojás", "tojas")));
+        anna, home, new MealDetails("Omelette", null, null, null, List.of("Tojás", "tojas")));
     meals.quickAdd(anna, home, "Toast");
 
     assertThat(
@@ -155,9 +155,7 @@ class PostgresMealTests extends AbstractPostgresIntegrationTest {
     long annasHome = households.create(anna, "Occ anna").id();
     MealView cake =
         meals.create(
-            anna,
-            annasHome,
-            new MealDetails("Cake", null, null, null, List.of(OccasionType.BIRTHDAY)));
+            anna, annasHome, new MealDetails("Cake", null, null, List.of(OccasionType.BIRTHDAY)));
 
     assertThat(meals.find(anna, annasHome, cake.id()).occasionTypes())
         .containsExactly(OccasionType.BIRTHDAY);

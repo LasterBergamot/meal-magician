@@ -24,8 +24,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * The create and edit form of a meal: name, notes, recipe link, tags, ingredients, recipe files and
- * occasion types.
+ * The create and edit form of a meal: name, notes, tags, ingredients, recipe files and occasion
+ * types.
+ *
+ * <p>A form opened before #205 still posts the old web link; that parameter is ignored.
  *
  * <p>A rejected form answers {@code 422} (or {@code 409} when someone else saved the meal while the
  * form was open) with the form fragment for htmx, or the whole page otherwise, and keeps what was
@@ -105,7 +107,6 @@ class MealFormController {
    * @param household the household of the request
    * @param name the typed name
    * @param notes the typed notes
-   * @param recipeUrl the typed recipe link
    * @param tags the typed tags, separated by commas
    * @param occasion the ticked occasion types
    * @param request the current request, whose repeated {@code ingredients} parameter holds the
@@ -120,7 +121,6 @@ class MealFormController {
       CurrentHousehold household,
       @RequestParam(defaultValue = "") String name,
       @RequestParam(defaultValue = "") String notes,
-      @RequestParam(defaultValue = "") String recipeUrl,
       @RequestParam(defaultValue = "") String tags,
       @RequestParam(required = false) List<OccasionType> occasion,
       HttpServletRequest request,
@@ -132,7 +132,6 @@ class MealFormController {
             0,
             name,
             notes,
-            recipeUrl,
             tags,
             types(occasion),
             MealForm.namesOf(request.getParameterValues(INGREDIENTS)),
@@ -183,7 +182,6 @@ class MealFormController {
    * @param version the version the form was opened with
    * @param name the typed name
    * @param notes the typed notes
-   * @param recipeUrl the typed recipe link
    * @param tags the typed tags, separated by commas
    * @param occasion the ticked occasion types
    * @param request the current request, whose repeated {@code ingredients} parameter holds the
@@ -203,7 +201,6 @@ class MealFormController {
       @RequestParam(defaultValue = "0") long version,
       @RequestParam(defaultValue = "") String name,
       @RequestParam(defaultValue = "") String notes,
-      @RequestParam(defaultValue = "") String recipeUrl,
       @RequestParam(defaultValue = "") String tags,
       @RequestParam(required = false) List<OccasionType> occasion,
       HttpServletRequest request,
@@ -219,7 +216,6 @@ class MealFormController {
             version,
             name,
             notes,
-            recipeUrl,
             tags,
             types(occasion),
             MealForm.namesOf(request.getParameterValues(INGREDIENTS)),

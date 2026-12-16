@@ -58,8 +58,8 @@ class PostgresRecipeVersionTests extends AbstractPostgresIntegrationTest {
       assertThat(storedVersion(stew)).isEqualTo(opened + 3);
       assertThat(meals.find(anna, home, stew).recipes())
           .containsExactly(new RecipeFile("file-id-bbbbbb", "Renamed.pdf", "application/pdf"));
-      assertThatThrownBy(() ->
-              meals.edit(anna, home, stew, new MealDetails("Stew", null, null, List.of()), opened))
+      assertThatThrownBy(
+              () -> meals.edit(anna, home, stew, new MealDetails("Stew", null, List.of()), opened))
           .isInstanceOf(OptimisticLockingFailureException.class);
 
       MealView edited =
@@ -67,7 +67,7 @@ class PostgresRecipeVersionTests extends AbstractPostgresIntegrationTest {
               anna,
               home,
               stew,
-              new MealDetails("Stew", null, null, null, null, null, List.of(file("cccccc"))),
+              new MealDetails("Stew", null, null, null, null, List.of(file("cccccc"))),
               opened + 3);
       assertThat(edited.version()).isEqualTo(opened + 4);
       assertThat(storedVersion(stew)).isEqualTo(opened + 4);

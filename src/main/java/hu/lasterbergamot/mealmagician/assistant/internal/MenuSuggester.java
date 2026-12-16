@@ -161,7 +161,6 @@ public class MenuSuggester {
         new MealDetails(
             title,
             null,
-            null,
             DraftValidator.split(
                 DraftValidator.names(
                     tags,

@@ -212,8 +212,7 @@ final class EvalHarness implements EvalEnvironment.Harness {
 
   private MealView create(
       String name, List<String> tags, List<String> ingredients, List<OccasionType> types) {
-    return meals.create(
-        owner, household, new MealDetails(name, null, null, tags, types, ingredients));
+    return meals.create(owner, household, new MealDetails(name, null, tags, types, ingredients));
   }
 
   @Override
