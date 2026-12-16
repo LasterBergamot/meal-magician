@@ -1,9 +1,11 @@
 package hu.lasterbergamot.mealmagician.catalog.internal;
 
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 /**
@@ -20,6 +22,21 @@ public interface MealRepository extends JpaRepository<Meal, Long> {
    * @return the meal, or empty if it does not exist or belongs to another household
    */
   Optional<Meal> findByIdAndHouseholdId(long id, long householdId);
+
+  /**
+   * Like {@link #findByIdAndHouseholdId}, and holds a database lock on the meal's row until the
+   * transaction ends. Every change to a meal starts with it, before the meal's tags, ingredients,
+   * occasion types and recipe files are read. Those live in other tables, so without the lock two
+   * changes at the same moment could both start from the same old links (#241). With it the second
+   * one waits and then sees what the first one saved.
+   *
+   * @param id the meal id
+   * @param householdId the household the caller belongs to
+   * @return the meal as last saved, or empty if it does not exist or belongs to another household
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select m from Meal m where m.id = :id and m.householdId = :householdId")
+  Optional<Meal> findForUpdate(long id, long householdId);
 
   /**
    * Several meals of one household in a single query, for {@code MealNameLookup}. Ids that belong

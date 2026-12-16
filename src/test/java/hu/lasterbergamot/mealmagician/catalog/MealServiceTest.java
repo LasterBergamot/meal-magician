@@ -9,6 +9,7 @@ import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import hu.lasterbergamot.mealmagician.household.internal.Membership;
 import hu.lasterbergamot.mealmagician.household.internal.MembershipRepository;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RecordApplicationEvents
 class MealServiceTest {
 
+  @Autowired private EntityManager entityManager;
   @Autowired private MealService meals;
   @Autowired private HouseholdService households;
   @Autowired private MembershipRepository memberships;
@@ -554,11 +556,47 @@ class MealServiceTest {
   }
 
   @Test
+  void aChangeOfOnlyTagsIngredientsOrOccasionTypesRaisesTheVersionByOne() {
+    long id = addWithTags("Stew").id();
+    reload();
+    var details =
+        List.of(
+            new MealDetails("Stew", null, List.of("quick")),
+            new MealDetails("Stew", null, List.of("slow")),
+            new MealDetails("Stew", null, List.of("slow"), null, List.of("Beef")),
+            new MealDetails("Stew", null, List.of("slow"), null, List.of("Pork")),
+            new MealDetails(
+                "Stew", null, List.of("slow"), List.of(OccasionType.BIRTHDAY), List.of("Pork")),
+            new MealDetails("Stew", null, List.of("slow"), null, List.of("Pork")),
+            new MealDetails("Stew", null, List.of("slow"), null, List.of()),
+            new MealDetails("Stew", null, List.of()));
+
+    for (MealDetails change : details) {
+      long before = meals.find(anna, annasHome, id).version();
+
+      long changed = meals.edit(anna, annasHome, id, change, before).version();
+      reload();
+      long repeated = meals.edit(anna, annasHome, id, change, changed).version();
+      reload();
+
+      assertThat(changed).as("after %s", change).isEqualTo(before + 1);
+      assertThat(repeated).as("repeating %s", change).isEqualTo(changed);
+      assertThat(meals.find(anna, annasHome, id).version()).isEqualTo(changed);
+    }
+  }
+
+  @Test
   void anotherHouseholdsMealIsNotFoundEvenWhenTheEditIsAlsoInvalid() {
     MealView annasStew = addWithTags("Stew");
 
     assertThatThrownBy(() -> meals.edit(bela, belasHome, annasStew.id(), details("  ", null), 0))
         .isInstanceOf(MealNotFoundException.class);
+  }
+
+  /** Writes everything and forgets it, so the next call reads from the database like a request. */
+  private void reload() {
+    entityManager.flush();
+    entityManager.clear();
   }
 
   private static List<String> names(List<MealView> found) {

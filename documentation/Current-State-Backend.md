@@ -343,10 +343,16 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     meal with no types.
   - **Edit with a version check:** `edit(userId, householdId, mealId, details, expectedVersion)`
     refuses the change when the meal is no longer at the version the form was opened with, by
-    throwing `OptimisticLockingFailureException`, which the page turns into 409. The `@Version`
-    check at save only catches two saves that overlap in time. The common case is someone saving
-    while a form sits open in another tab, and that is what the version check catches. The
-    four-argument `edit` does no such check.
+    throwing `OptimisticLockingFailureException`, which the page turns into 409. The common case is
+    someone saving while a form sits open in another tab. A form posted without a version is refused
+    the same way. The four-argument `edit` does no such check.
+  - **What raises the version (#241):** every edit that changes something, by exactly one, also when
+    it is only a tag, an ingredient, an occasion type or a recipe file. Those live in other tables, so
+    JPA would not notice by itself. An edit that changes nothing leaves the version alone.
+  - **Two changes at the same moment (#241)** run one after the other: every change first locks the
+    meal's row (`MealRepository.findForUpdate`). The second edit from the same form is then refused,
+    adding the same recipe file twice leaves one link, and archiving during an edit keeps both
+    changes. `PostgresMealOverlapTests` proves it on the real database.
   - **Recently used first:** `RecentMealsProvider` (in `catalog`) answers "which meals were
     planned lately". `planning.internal.PlanningRecentMeals` implements it by calling
     `PlanningService.recentlyPlannedMealIds`. This is dependency inversion: the module arrow stays
@@ -424,7 +430,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   - **Version rule for files:** adding or removing a file, and an `edit` that changes the files,
     raise the meal's `version` although no `meal` column changed, so a form opened earlier is refused
     as stale; a name refresh does not. The service does it with `EntityManager.lock(meal,
-    PESSIMISTIC_FORCE_INCREMENT)`, which also queues two simultaneous adds so the limit of 10 holds.
+    PESSIMISTIC_FORCE_INCREMENT)`. The row lock queues two simultaneous adds, so the limit of 10 holds.
     `MealDocument` (the assistant's embedding text) ignores files, so no meal is embedded again.
   - **Known gaps:** none at the moment. Until the picker (#156) the meal form sends no ingredients,
     so saving a meal through the form clears its ingredients.
