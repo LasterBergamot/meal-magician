@@ -23,7 +23,7 @@ class H2MigrationTests {
     assertThat(flyway.info().applied())
         .extracting(migration -> migration.getVersion().getVersion())
         .containsExactly(
-            "1", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "15", "16", "17");
+            "1", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "15", "16", "17", "18");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
