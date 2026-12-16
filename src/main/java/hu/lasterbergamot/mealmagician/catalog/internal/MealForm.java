@@ -3,6 +3,8 @@ package hu.lasterbergamot.mealmagician.catalog.internal;
 import hu.lasterbergamot.mealmagician.catalog.MealDetails;
 import hu.lasterbergamot.mealmagician.catalog.MealView;
 import hu.lasterbergamot.mealmagician.catalog.OccasionType;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
+import hu.lasterbergamot.mealmagician.shared.web.ComboChip;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -23,6 +25,11 @@ import java.util.Set;
  * @param tags the typed tags, separated by commas
  * @param occasionTypes the ticked occasion types
  * @param ingredients the ingredient names in the picker, one per chip, in the order they were added
+ * @param recipes the recipe files in the picker, in the order they were added, or {@code null} when
+ *     the recipes feature is off and the form does not carry files at all (saving then leaves the
+ *     meal's files alone). A file whose {@code name} is {@code null} is one the server could not
+ *     resolve (a 422 re-render): it is drawn as an "unknown file" chip that keeps its id, so the
+ *     person can remove it
  */
 public record MealForm(
     Long id,
@@ -32,7 +39,8 @@ public record MealForm(
     String recipeUrl,
     String tags,
     Set<OccasionType> occasionTypes,
-    List<String> ingredients) {
+    List<String> ingredients,
+    List<RecipeFile> recipes) {
 
   /**
    * A blank form for a new meal.
@@ -40,7 +48,7 @@ public record MealForm(
    * @return the empty form
    */
   public static MealForm blank() {
-    return new MealForm(null, 0, "", "", "", "", EnumSet.noneOf(OccasionType.class), List.of());
+    return named("");
   }
 
   /**
@@ -51,7 +59,28 @@ public record MealForm(
    * @return the form with only the name filled in
    */
   public static MealForm named(String name) {
-    return new MealForm(null, 0, name, "", "", "", EnumSet.noneOf(OccasionType.class), List.of());
+    return new MealForm(
+        null, 0, name, "", "", "", EnumSet.noneOf(OccasionType.class), List.of(), List.of());
+  }
+
+  /**
+   * A new-meal form for a recipe file that has no meal yet: the file is already linked and the name
+   * is taken from the file's name.
+   *
+   * @param file the file, already checked against the household's folder
+   * @return the form with the suggested name and the file in the picker
+   */
+  public static MealForm forRecipe(RecipeFile file) {
+    return new MealForm(
+        null,
+        0,
+        file.suggestedMealName(),
+        "",
+        "",
+        "",
+        EnumSet.noneOf(OccasionType.class),
+        List.of(),
+        List.of(file));
   }
 
   /**
@@ -71,7 +100,8 @@ public record MealForm(
         meal.recipeUrl() == null ? "" : meal.recipeUrl(),
         String.join(", ", meal.tags()),
         types,
-        List.copyOf(meal.ingredients()));
+        List.copyOf(meal.ingredients()),
+        List.copyOf(meal.recipes()));
   }
 
   /**
@@ -86,6 +116,32 @@ public record MealForm(
    */
   public static List<String> namesOf(String[] values) {
     return values == null ? List.of() : List.of(values);
+  }
+
+  /**
+   * The same form with other recipe files, used once the posted ids have been resolved to files
+   * with names.
+   *
+   * @param files the files for the picker, or {@code null} for none
+   * @return a copy with the files replaced
+   */
+  public MealForm withRecipes(List<RecipeFile> files) {
+    return new MealForm(
+        id, version, name, notes, recipeUrl, tags, occasionTypes, ingredients, files);
+  }
+
+  /**
+   * The recipe picker's chips: the file id is the value and the file's name the label.
+   *
+   * @param unknownLabel the translated text for a file whose name is not known
+   * @return one chip per file, in order; empty when the form has no recipe files
+   */
+  public List<ComboChip> recipeChips(String unknownLabel) {
+    return (recipes == null ? List.<RecipeFile>of() : recipes)
+        .stream()
+            .map(file ->
+                new ComboChip(file.fileId(), file.name() == null ? unknownLabel : file.name()))
+            .toList();
   }
 
   /**
@@ -130,11 +186,12 @@ public record MealForm(
    * dropped, so "a, , b" is two tags; the service then checks each name.
    *
    * @return the details, not yet validated; the ingredients go through unchanged and the service
-   *     cleans and checks each name
+   *     cleans and checks each name. The recipe files must already be resolved to files with names
+   *     (see {@code RecipeResolver}); {@code null} leaves the meal's files as they are
    */
   public MealDetails details() {
     List<String> tagNames =
         Arrays.stream(tags.split(",")).map(String::strip).filter(name -> !name.isEmpty()).toList();
-    return new MealDetails(name, notes, recipeUrl, tagNames, occasionTypes, ingredients);
+    return new MealDetails(name, notes, recipeUrl, tagNames, occasionTypes, ingredients, recipes);
   }
 }

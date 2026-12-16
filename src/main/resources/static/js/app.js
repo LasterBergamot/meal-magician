@@ -46,12 +46,27 @@
       collapsed: storedCollapsed() ?? window.innerWidth < COLLAPSE_BELOW,
       keyboard: false,
       init() {
+        // Pressing a button takes the focus from the text field before the press is over. If the tab
+        // bar came back at that moment, it could cover the button and take the tap (#203), so while
+        // something is pressed the bar waits; after the press we look at the focus again.
+        let pressed = false;
+        const isTextField = (element) => element instanceof Element && element.matches(TEXT_FIELD);
         document.addEventListener('focusin', (event) => {
-          this.keyboard = event.target instanceof Element && event.target.matches(TEXT_FIELD);
+          this.keyboard = isTextField(event.target) || (pressed && this.keyboard);
         });
         document.addEventListener('focusout', () => {
-          this.keyboard = false;
+          this.keyboard = pressed && this.keyboard;
         });
+        document.addEventListener('mousedown', () => (pressed = true), true);
+        document.addEventListener(
+          'mouseup',
+          () => {
+            pressed = false;
+            // After the click event, which the browser sends right after this one.
+            setTimeout(() => (this.keyboard = isTextField(document.activeElement)));
+          },
+          true,
+        );
       },
       toggleCollapsed() {
         this.collapsed = !this.collapsed;
@@ -236,6 +251,16 @@
     // with a hidden input (the form field), so a normal form post and a 422 re-render carry them
     // with no script at all. The script only adds or removes those items. Every handler is a named
     // method because the CSP build of Alpine cannot evaluate expressions.
+    //
+    // A chip has a value (what the form posts) and a label (what is shown); a row of the list has
+    // data-value and, when it differs, data-label. Two attributes on the component's root change
+    // what it may do:
+    //   data-strict="true"  nothing may be invented: only a listed row can be chosen, and typed text
+    //                       that matches no row does nothing (the recipe files, picked by id).
+    //   data-submit         choosing a row does not add a chip but posts the surrounding form at once,
+    //                       with the row's value in the hidden input x-ref="file" (the "Add recipe"
+    //                       sheet of the meal page). The list is then always shown, so there is no
+    //                       open/close, and Enter never submits the form by itself.
     const MARKS = /\p{M}+/gu;
     // The same folding as the server (accents and case ignored, blanks collapsed), so "tojas" and
     // "Tojás" count as one ingredient here too.
@@ -252,6 +277,12 @@
       },
       get closed() {
         return !this.isOpen;
+      },
+      get strict() {
+        return this.$root.dataset.strict === 'true';
+      },
+      get submits() {
+        return this.$root.hasAttribute('data-submit');
       },
       open() {
         this.isOpen = true;
@@ -284,10 +315,14 @@
         return this.options().find((option) => option.getAttribute('aria-selected') === 'true');
       },
       chipInputs() {
-        return [...this.$refs.chips.querySelectorAll('input[type="hidden"]')];
+        return this.$refs.chips ? [...this.$refs.chips.querySelectorAll('input[type="hidden"]')] : [];
       },
-      hasChip(name) {
-        return this.chipInputs().some((input) => fold(input.value) === fold(name));
+      // Ingredient names are the same ingredient whatever their accents or case; a file id is exact.
+      same(a, b) {
+        return this.strict ? a === b : fold(a) === fold(b);
+      },
+      hasChip(value) {
+        return this.chipInputs().some((input) => this.same(input.value, value));
       },
       deactivate() {
         this.$refs.listbox
@@ -329,27 +364,41 @@
       choose(event) {
         const option = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
         if (option) {
-          this.pick(option.dataset.value);
+          this.pick(option.dataset.value, option.dataset.label);
         }
       },
       // Enter with text typed and no row highlighted: take a listed row with that name if there is
-      // one (so its spelling wins), otherwise the typed text itself as a new ingredient. Returns
-      // false when nothing was typed, so Enter can submit the form as usual.
+      // one (so its spelling wins), otherwise the typed text itself as a new ingredient; a strict
+      // field does nothing then, because nothing may be invented. Returns true when Enter was
+      // used up here (text was typed, or the field posts a form itself), and false when nothing was
+      // typed, so Enter can submit the form as usual.
       add() {
         const typed = this.$refs.input.value.trim().replace(/\s+/g, ' ');
         if (typed === '') {
-          return false;
+          return this.submits;
         }
-        const listed = this.options().find((option) => fold(option.dataset.value) === fold(typed));
-        this.pick(listed ? listed.dataset.value : typed);
+        const listed = this.options().find(
+          (option) => fold(option.dataset.label ?? option.dataset.value) === fold(typed),
+        );
+        if (listed) {
+          this.pick(listed.dataset.value, listed.dataset.label);
+        } else if (!this.strict) {
+          this.pick(typed);
+        }
         return true;
       },
       // Adds the chip (unless it is there already), empties the search, refreshes the list for the
       // next search and closes it. The input event is what makes htmx fetch the fresh list; the
-      // list is closed afterwards because that event also opens it.
-      pick(name) {
-        if (!this.hasChip(name)) {
-          this.addChip(name);
+      // list is closed afterwards because that event also opens it. label is what the chip shows;
+      // a row without data-label shows its value. A submitting field posts its form instead.
+      pick(value, label) {
+        if (this.submits) {
+          this.$refs.file.value = value;
+          this.$root.requestSubmit();
+          return;
+        }
+        if (!this.hasChip(value)) {
+          this.addChip(value, label ?? value);
           // Hides the row just added, so an Add row for this name does not stay on the list.
           this.reset();
         }
@@ -360,12 +409,12 @@
         this.close();
       },
       // Clones the chip from the inert <template>; the hidden input inside is the form field.
-      addChip(name) {
+      addChip(value, label) {
         const chip = this.$refs.chip.content.firstElementChild.cloneNode(true);
-        chip.querySelector('input').value = name;
-        chip.querySelector('[data-chip-label]').textContent = name;
+        chip.querySelector('input').value = value;
+        chip.querySelector('[data-chip-label]').textContent = label;
         const button = chip.querySelector('[data-remove]');
-        button.setAttribute('aria-label', button.dataset.removeLabel.replace('{0}', name));
+        button.setAttribute('aria-label', button.dataset.removeLabel.replace('{0}', label));
         this.$refs.chips.append(chip);
       },
       removeChip(event) {
@@ -402,14 +451,15 @@
             const active = this.isOpen ? this.activeOption() : undefined;
             if (active) {
               event.preventDefault();
-              this.pick(active.dataset.value);
+              this.pick(active.dataset.value, active.dataset.label);
             } else if (this.add()) {
               event.preventDefault();
             }
             break;
           }
           case 'Escape':
-            if (this.isOpen) {
+            // A submitting field's list is always shown; Escape then closes the sheet around it.
+            if (this.isOpen && !this.submits) {
               event.preventDefault();
               this.close();
             }

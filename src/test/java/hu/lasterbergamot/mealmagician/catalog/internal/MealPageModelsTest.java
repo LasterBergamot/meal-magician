@@ -305,7 +305,8 @@ class MealPageModelsTest {
 
   @Test
   void theTypedTagsAreSplitAtCommasAndBlankPiecesDropped() {
-    MealForm form = new MealForm(null, 0, "x", "", "", " a , ,b,, ", java.util.Set.of(), List.of());
+    MealForm form =
+        new MealForm(null, 0, "x", "", "", " a , ,b,, ", java.util.Set.of(), List.of(), null);
 
     assertThat(form.details().tags()).containsExactly("a", "b");
     assertThat(MealForm.blank().editing()).isFalse();
@@ -319,7 +320,7 @@ class MealPageModelsTest {
         .containsExactly("Salt, coarse", "Egg");
     assertThat(MealForm.namesOf(null)).isEmpty();
     MealForm form =
-        new MealForm(null, 0, "x", "", "", "", java.util.Set.of(), List.of("Salt, coarse"));
+        new MealForm(null, 0, "x", "", "", "", java.util.Set.of(), List.of("Salt, coarse"), null);
     assertThat(form.details().ingredients()).containsExactly("Salt, coarse");
   }
 
@@ -384,5 +385,29 @@ class MealPageModelsTest {
     assertThat(QuickAdd.variantOf(QuickAdd.SHEET)).isEqualTo(QuickAdd.SHEET);
     assertThat(QuickAdd.variantOf("anything else")).isEqualTo(QuickAdd.BAR);
     assertThat(QuickAdd.variantOf(null)).isEqualTo(QuickAdd.BAR);
+  }
+
+  @Test
+  void recipeChipsShowTheNameAndKeepTheIdAsTheValue() {
+    RecipeFile stew = new RecipeFile("file-id-00001", "Soup.pdf", "application/pdf");
+    MealForm form = MealForm.forRecipe(stew);
+
+    assertThat(form.name()).isEqualTo("Soup");
+    assertThat(form.recipeChips("Unknown"))
+        .containsExactly(
+            new hu.lasterbergamot.mealmagician.shared.web.ComboChip("file-id-00001", "Soup.pdf"));
+    assertThat(form.details().recipes()).containsExactly(stew);
+  }
+
+  @Test
+  void aFileWithoutAKnownNameIsAnUnknownChipAndAFormWithoutFilesHasNoChips() {
+    MealForm unresolved =
+        MealForm.blank().withRecipes(List.of(new RecipeFile("file-id-00002", null, null)));
+
+    assertThat(unresolved.recipeChips("Unknown"))
+        .extracting(c -> c.label())
+        .containsExactly("Unknown");
+    assertThat(MealForm.blank().withRecipes(null).recipeChips("Unknown")).isEmpty();
+    assertThat(MealForm.blank().withRecipes(null).details().recipes()).isNull();
   }
 }

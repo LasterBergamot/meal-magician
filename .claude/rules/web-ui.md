@@ -125,12 +125,19 @@ paths:
   form (WAI-ARIA "Combobox with listbox popup": the input is `role="combobox"` with `aria-expanded`,
   `aria-controls`, `aria-autocomplete="list"`, `aria-activedescendant`; the list is a `role="listbox"`
   of `role="option"` rows). Parameters: `id`, `name`, `label`, `hint`, `placeholder`, `chosenLabel`,
-  `removeLabel` (translated text with `{0}`, pass `ctx.t(key, "{0}")`), `searchUrl`, `selected`,
-  `error`; texts come from the caller. **The chips live in the DOM, not in script state:** each is a
+  `removeLabel` (translated text with `{0}`, pass `ctx.t(key, "{0}")`), `searchUrl`, `selected` (a
+  `List<ComboChip>`: `value` is posted, `label` is shown; `ComboChip.ofAll(texts)` when they are the
+  same), `allowNew`, `include`, `error`; texts come from the caller. **`allowNew = false` (#203)**
+  makes it strict (`data-strict`): only a listed row can be chosen (rows carry `data-value` and
+  `data-label`), typed text that matches no row does nothing and Enter never submits the form while
+  text is typed; values are compared exactly, not folded. `include` is an htmx selector (or `null`)
+  of one more field sent with each search, never the whole form (the recipe picker sends
+  `#meal-name`). A root `data-submit` (a form around the component) makes choosing a row post that
+  form instead of adding a chip: the "Add recipe" sheet of the meal page. **The chips live in the DOM, not in script state:** each is a
   `ui/_combobox_chip` `<li>` with a hidden `<input name=…>` (repeated), so a form post and a 422
   re-render carry them; read them with `request.getParameterValues`, not a `List<String>` parameter
   (Spring splits a single value at commas). The Alpine `combobox` component has named methods only
-  (`open`, `close`, `move`, `choose`, `add`, `removeChip`, `backspace`, `onKeydown`), clones a chip
+  (`open`, `close`, `move`, `choose`, `add`, `pick`, `removeChip`, `backspace`, `onKeydown`), clones a chip
   from the inert `<template x-ref="chip">`, and keeps focus in the input by cancelling `mousedown`
   on the list. The list comes from `searchUrl` as `<li role="option" data-value>` rows
   (`meal/_ingredient_options`). Do not use `<datalist>` (poor on phones). `sw.js` caches `app.js`:
@@ -259,6 +266,15 @@ paths:
   The "No recipe" chip is `recipe=none` in the URL and a hidden input in `#meal-state`; it is a
   filter on the found meals (`MealsPageFactory`), not a search field. `PlannedMeal` and `MenuLine`
   carry the files as their last component, so a test that builds one passes `List.of()`.
+- **Recipe files on the meal form and page (#203):** the form's recipe picker is the strict combobox
+  (above) with `searchUrl = "/recipes/options"`, field `recipes`, only while `ctx.recipes()`. The
+  meal page's card `meal/_recipes.jte` is `<section id="recipes">` (the anchor #200's icon links to,
+  `scroll-mt-20`) and is what htmx swaps (`hx-target="#recipes" hx-swap="outerHTML"`), so the "Add
+  recipe" sheet (`meal/_recipe_sheet.jte`) and the remove confirms live inside it and close with the
+  swap, like the invites. A hidden loader asks `GET /recipes/check?meal=<id>` on `load`; its answer
+  is out-of-band swaps into the empty `recipe-state-<file id>` and `recipes-note` placeholders, so a
+  slow Drive never delays the page, and a file that could not be checked is never flagged. The
+  type icon comes from `RecipeIcons` (a Java block in a template would trip `UiGuardTest`).
 - **Week editing (#98):** the week's many slot controls share two page-level sheets: a `ui/_sheet`
   with an empty `trigger`, opened by a link with `x-data="sheetOpener"`, `data-sheet="<id>"` and
   `hx-get`/`hx-target` (the link also works without JavaScript). A confirm may open from a sheet,
