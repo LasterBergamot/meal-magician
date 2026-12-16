@@ -50,7 +50,7 @@ services:
   # navikt/mock-oauth2-server: a small OIDC provider. With interactiveLogin off it answers the
   # authorization request at once; the token callback in the config file decides who signs in.
   oidc:
-    image: ghcr.io/navikt/mock-oauth2-server@sha256:647dd8c78a54f0e6fcd58d79c884e612f8f998a0662276f3e1db22e464a50192
+    image: ghcr.io/navikt/mock-oauth2-server@sha256:67da92438a93d4a79d5b7104c3bca6c150a12c21d8f5de154269bec741a2d531
     environment:
       SERVER_PORT: "18081"
       JSON_CONFIG_PATH: /config/config.json
