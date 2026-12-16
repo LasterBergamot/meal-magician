@@ -65,7 +65,8 @@ paths:
   - **Isolation:** the file list (`recipes.internal.RecipeIndex`) is built per household by walking
     from that household's own connected folder. Text matches from Google cover every folder the
     account can see, so `RecipeRanking.byText` drops any id that is not in the household's list;
-    a new search path must do the same. Never return a Drive answer straight to a page.
+    a new search path must do the same. Never return a Drive answer straight to a page or, for the
+    assistant's recipe search (#229), to the model.
   - **Ownership check:** only the household owner connects a folder, and only a folder whose Drive
     owner is that person (addresses compared trimmed and ignoring case; `FolderProblem.NOT_YOURS`),
     otherwise anyone who knew a folder's link could list its file names. A plain member gets 403

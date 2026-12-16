@@ -11,9 +11,9 @@
  *
  * <p>The module depends on {@code catalog} (it implements {@code catalog.RecipeFileLookup} and
  * refreshes the file names stored on meals), {@code household}, {@code identity} and {@code
- * shared}; nothing depends on it. It is <strong>off by default</strong> ({@code
- * mm.recipes.enabled=false}): then the app needs no Google credentials, the quiet fragments answer
- * 204 and every other {@code /recipes/**} route answers 404.
+ * shared}; only {@code assistant} depends on it (the recipe search of #229). It is <strong>off by
+ * default</strong> ({@code mm.recipes.enabled=false}): then the app needs no Google credentials,
+ * the quiet fragments answer 204 and every other {@code /recipes/**} route answers 404.
  *
  * <p>Public exceptions: {@link hu.lasterbergamot.mealmagician.recipes.FolderRefusedException} (a
  * folder cannot be connected, with the reason as a {@link

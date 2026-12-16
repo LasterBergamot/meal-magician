@@ -11,6 +11,7 @@ import hu.lasterbergamot.mealmagician.household.MemberService;
 import hu.lasterbergamot.mealmagician.planning.OccasionService;
 import hu.lasterbergamot.mealmagician.planning.PlanningService;
 import hu.lasterbergamot.mealmagician.planning.SlotType;
+import hu.lasterbergamot.mealmagician.recipes.RecipeService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -63,6 +64,7 @@ public class DraftGenerator {
   private final RatingService ratings;
   private final OccasionService occasions;
   private final EmbeddingIndex index;
+  private final RecipeService recipes;
   private final Clock clock;
   private final String chatModel;
 
@@ -77,6 +79,7 @@ public class DraftGenerator {
    * @param ratings the feedback module's public service, for the tools
    * @param occasions the planner's occasion service, for the tools
    * @param index the meal search, for the tools
+   * @param recipes the recipes module's public service, for the recipe search
    * @param clock the application clock
    * @param chatModel the configured chat model id ({@code spring.ai.google.genai.chat.model}, set
    *     from {@code AI_CHAT_MODEL}); every tool-calling request names it, because the Google client
@@ -93,6 +96,7 @@ public class DraftGenerator {
       RatingService ratings,
       OccasionService occasions,
       EmbeddingIndex index,
+      RecipeService recipes,
       Clock clock,
       @Value("${spring.ai.google.genai.chat.model:}") String chatModel) {
     if (chatModel == null || chatModel.isBlank()) {
@@ -108,6 +112,7 @@ public class DraftGenerator {
     this.ratings = ratings;
     this.occasions = occasions;
     this.index = index;
+    this.recipes = recipes;
     this.clock = clock;
   }
 
@@ -278,7 +283,8 @@ public class DraftGenerator {
 
   /**
    * The read-only tools, bound to one member and household. The chat and the occasion menu (#161)
-   * use the same tools as the week drafts, so they can read the household and nothing else.
+   * use the same tools as the week drafts, so they can read the household and nothing else. The
+   * recipe search ({@link RecipeTools}) is among them only while the recipes feature is on.
    *
    * @param userId the member the tools run as
    * @param householdId the household the tools are bound to
@@ -302,7 +308,11 @@ public class DraftGenerator {
     // SDK falls back to its own default model, which this project has no access to (#183).
     return GoogleGenAiChatOptions.builder()
         .model(chatModel)
-        .toolCallbacks(ToolCallbacks.from(tools))
+        .toolCallbacks(
+            recipes.enabled()
+                ? ToolCallbacks.from(
+                    tools, new RecipeTools(userId, householdId, recipes, meals, clock))
+                : ToolCallbacks.from(tools))
         .build();
   }
 

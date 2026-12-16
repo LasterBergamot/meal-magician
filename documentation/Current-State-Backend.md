@@ -108,7 +108,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     scan is exact and fast. Meal text (names, notes, ingredients) goes to Vertex to be embedded and
     is never logged. The table is derived data and can be rebuilt; the H2 profile has no such table,
     so the assistant is unavailable without Postgres.
-  - **Tools and drafts (#159).** The model can read the household's data through six tools in
+  - **Tools and drafts (#159).** The model can read the household's data through the tools in
     `AssistantTools`, one object per request that is built for one person and one household. Those two
     ids are fixed in its constructor: **no tool has a household or user parameter**, so the model
     cannot ask for another household (a test checks every tool's parameters and schema, and that
@@ -118,11 +118,18 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     `mealDetails` (up to 15, with tags, ingredients and the recipe file names, #201), `householdPreferences` (liked, disliked and comments per member, from
     `RatingService.recent`), `upcomingOccasions` (up to 90 days) and `currentDate` (with
     "Hungary, Central Europe" so the model can judge the season). Every limit is clamped.
+    While the recipes feature is on there is a seventh, `searchRecipes` (`RecipeTools`, #229): it
+    searches the household's recipe folder through `RecipeService.search` (up to 15 hits, 4 calls per
+    request) and answers with file names, whether the word was found in the text, and the meal that
+    uses the file (an active one first). An empty query offers up to 40 files that no meal uses, in an
+    order seeded by the week. Its `status` (`OK`, `NAMES_ONLY`, `UNAVAILABLE`, `NO_FOLDER`,
+    `LIMIT_REACHED`) keeps "could not look" apart from "not found".
   - **What is anonymised.** Members are "member 1", "member 2" ... (`Pseudonyms`, numbered by user
     id); a member who left is "a former member". A display name or an e-mail address is never put
     into a prompt or a tool result. What does go to Google: meal names, notes, tags, ingredients,
     the **names** of a meal's recipe files (#201, D34: at most 5 per meal, one line, 100 characters,
-    quoted data; never a file id, a link or a file's content; the embedding text is unchanged),
+    quoted data; never a file id, a link or a file's content; the embedding text is unchanged), the names
+    of other files in the recipe folder that a search returns (#229),
     occasion names, dates, slot types, ratings and the **rating comments** and the member's request
     as typed (a member can write a name into those; the privacy note says so). All member text is
     data: the system prompt says so, the request and follow-ups are put into the prompt as quoted
