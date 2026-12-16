@@ -4,7 +4,7 @@
 [versions]
 spring-boot = "4.2.0"
 spring-modulith = "2.2.0"
-# Spring AI 2.0.2 (2026-10-23), the newest 2.0.x; 2.0 is built for Spring Boot 4.0 and 4.1. #157
+# Each Spring AI line is built for certain Spring Boot versions: read its release notes before a bump. #157
 spring-ai = "2.1.0"
 jte = "3.2.5"
 spotless = "8.12.0"

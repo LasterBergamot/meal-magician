@@ -18,7 +18,7 @@ Vertex AI, pgvector meal search, off by default) drafts plans from that history.
 - Data: Postgres with pgvector and Flyway; H2 for fast tests and `task serve`.
 - Hosted on Google Cloud Run, database on Neon (both scale to zero).
 
-All decisions are in `PLAN.md` §2. **Status:** Phases 0–5 (Phase 4: #109–#113; Phase 5: #124–#132), the ingredients (#155, #156) the assistant (Phase 7, #157–#162, off by default, on in the live app; `documentation/AI-Assistant.md`) and recipes from Google Drive (Phase 8, #197–#205, #229, #231, off by default, on in the live app; `documentation/Recipes.md`) are built, pending the owner's phone checks (#134) and the eval review with the model sign-off (D33) before v1.0.0. The UI
+All decisions are in `PLAN.md` §2. **Status:** Phases 0–5 (Phase 4: #109–#113; Phase 5: #124–#132), the ingredients (#155, #156) the assistant (Phase 7, #157–#162, off by default, on in the live app; `documentation/AI-Assistant.md`) and recipes from Google Drive (Phase 8, #197–#205, #229, #231, off by default, on in the live app; `documentation/Recipes.md`) are built; v1.0.0 shipped 2026-11-03. Still open: the eval review with the model sign-off (#162, D33), the owner's phone checks (#206, #212) and the backups (#62, #154: postponed, **not running**). The UI
 redesign (epic #57, `plan-ui-redesign.md`) has landed except R9, the owner's close-out on a real phone. **Next steps are in `PLAN.md` §9.**
 
 ## Router: working on X → read Y

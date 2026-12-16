@@ -17,7 +17,8 @@ a person always accepts or discards.
 > [`documentation/AI-Assistant.md`](documentation/AI-Assistant.md)).
 > Recipes from a Google Drive folder (Phase 8: connect a folder, search it, link files to meals,
 > #197 to #205, #229, #231) are built as well, also off by default and on in the live app, see [`documentation/Recipes.md`](documentation/Recipes.md).
-> Still open before v1.0.0: the owner's phone checks, Lighthouse and install (#134). The plan,
+> v1.0.0 was released on 2026-11-03 and every merge since releases by itself. Still open: the model
+> sign-off (#162), some phone checks by the owner, and the postponed backups (#62, #154). The plan,
 > decisions and phases are in [`PLAN.md`](PLAN.md); the redesign of the look and navigation is in
 > [`plan-ui-redesign.md`](plan-ui-redesign.md).
 
@@ -79,7 +80,7 @@ meal-magician/
 ├── plan-ui-redesign.md       # UI redesign plan: design system, app shell, components, phases
 ├── README.md
 ├── apm.yml, apm.lock.yaml    # shared Claude Code skills from ai-common (via APM)
-├── build.gradle.kts, settings.gradle.kts, gradle/libs.versions.toml, gradlew   # build (Gradle wrapper pins Gradle 9.8.2)
+├── build.gradle.kts, settings.gradle.kts, gradle/libs.versions.toml, gradlew   # build (Gradle wrapper pins Gradle 9.9.4)
 ├── Taskfile.yml, scripts/    # task entry point; doctor.sh (tool check), install-tailwind.sh (pinned CLI download), serve.sh (app + Tailwind watch), generate-icons.py (wizard icons from one drawing), check_docs_touched.sh (CI docs check), e2e_needed.sh (CI: skip E2E for docs-only PRs), smoke.sh (post-deploy smoke test, `task smoke -- <url>`), sync-wiki.sh (CI wiki mirror)
 ├── lombok.config, config/checkstyle/   # Lombok settings; Checkstyle Javadoc rules
 ├── src/main/java/hu/lasterbergamot/mealmagician/   # app class + one package per module (identity, household, catalog, planning, feedback, sharing, assistant, recipes, shared); shared/i18n (translations), shared/web (layout plumbing, CSP filter, error pages)

@@ -1088,10 +1088,11 @@ through, so the page cannot send itself round in circles.
 
 It cannot help on somebody's very first visit, because the worker is not installed yet.
 
-## Owner checks before v1.0.0 (#134)
+## Owner checks for a big UI change (#134)
 
-These need a real phone and a real browser, so no test can do them. The owner runs them once before
-v1.0.0 is cut and records the result in #134:
+These need a real phone and a real browser, so no test can do them. The owner did the phone checks on
+2026-11-03 and v1.0.0 was released the same day (no Lighthouse score was written down). The list stays
+here for the next time the install, share or print pages change a lot:
 
 - **Lighthouse on a phone:** accessibility score 95 or more, and the PWA check reports the app as
   installable.
