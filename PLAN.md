@@ -492,7 +492,7 @@ switches it on, so each merge can release safely.
       making a meal and opening a recipe all work)*
 - [x] Remove the web-link field, docs close-out (#205, PR #230)
 - [x] The assistant searches the recipe folder and uses its recipes in weekly plans (#229, owner's wish of 2026-12-16, PR #232 and PR #233)
-- [ ] The assistant reads a recipe and fills in the meal's ingredients and tags (#231, owner's wish of 2026-12-16) *(part A, the meal form: PR #234; part B, the chat, is next)*
+- [x] The assistant reads a recipe and fills in the meal's ingredients and tags (#231, owner's wish of 2026-12-16) *(the meal form: PR #234; the chat: PR #235)*
 - [ ] Drop `meal.recipe_url` (V17, or the next free number) and the owner's phone checks (#206)
 
 ### Later ideas (`Mx – Parked`)
@@ -900,4 +900,5 @@ meal-magician/
 | 2026-12-16 | **Planned: the assistant and the recipe folder** (#229). The owner asked for recommendations and weekly plans from the folder; until now the assistant saw only the files linked to a meal. D32 amended. | D32, D34, #229 |
 | 2026-12-16 | **Planned: reading recipe contents** (#231). Meals made from a file start with a name only, so the assistant has little to judge them by. The owner agreed that a recipe's contents may go to Gemini, only when a person asks for that recipe; the result is a proposal the person saves. | D32, D34, #231 |
 | 2026-12-16 | **The assistant uses the recipe folder** (#229, PR #232 and PR #233, Flyway V17 `idea_recipe_file_id`). It searches the folder, and drafts, slot suggestions and occasion menus may hold recipe files without a meal; the meal is made with the file linked when a member accepts or chooses. The model names a file by a short code, never by its id. The assistant is on in the live app, so this is live with its release; the pages that still called it off are corrected. The eval (`task ai:eval`) is still the owner's to run, best after this. | D32, D33, D34, #229 |
-| 2026-12-16 | **Fill in from the recipe** (#231 part A, PR #234, no migration). The meal form reads one linked Google Doc, PDF, Word file or photo and proposes ingredients and tags; only saving keeps them. One file per request, 10 MB at most, no tools in the call, nothing stored. Still to do: the chat opening a recipe (part B) and the owner's try with real files. | D32, D34, #231 |
+| 2026-12-16 | **Fill in from the recipe** (#231 part A, PR #234, no migration). The meal form reads one linked Google Doc, PDF, Word file or photo and proposes ingredients and tags; only saving keeps them. One file per request, 10 MB at most, no tools in the call, nothing stored. The owner still tries it with real files. | D32, D34, #231 |
+| 2026-12-16 | **The chat opens a recipe** (#231 part B, PR #235, no migration). Asked what a certain recipe needs, the wizard finds the file, opens it (at most two per message) and answers from it. Drafts, slot ideas and menus still never open a file. | D32, D34, #231 |

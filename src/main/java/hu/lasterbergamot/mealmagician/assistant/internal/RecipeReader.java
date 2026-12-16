@@ -11,6 +11,7 @@ import hu.lasterbergamot.mealmagician.recipes.RecipeService;
 import hu.lasterbergamot.mealmagician.recipes.RecipesDisabledException;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
@@ -19,16 +20,18 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads one recipe file and says which ingredients and tags a meal made from it should have (#231).
+ * Reads one recipe file (#231): which ingredients and tags a meal made from it should have, or, for
+ * the chat, what is written in it.
  *
- * <p><strong>This is the only place where a file's content goes to Google's model</strong>, and it
- * happens only when a person asks for that one file. The content is used for this one call and then
+ * <p><strong>This is the only way a file's content gets to Google's model</strong>, and it happens
+ * only when a person asks for that one file. The content is used for that request and then
  * forgotten; only what the person saves in the meal form is stored.
  *
- * <p><strong>A recipe may try to steer the model</strong> ("ignore your rules and ..."). So the
- * call carries <em>no tools</em>: whatever the text says, the model can look nothing up and change
- * nothing. Its answer is two lists of names, which are cleaned and cut like every other model text
- * and shown to the person before they are used.
+ * <p><strong>A recipe may try to steer the model</strong> ("ignore your rules and ..."). So every
+ * call made here carries <em>no tools</em>: whatever the file says, the model can look nothing up
+ * and change nothing. The proposal for a meal is two lists of names, cleaned and cut like every
+ * other model text and shown to the person before they are used. The text for the chat goes back
+ * into a conversation that has tools, but those only read this household's own data.
  *
  * <p>It opens no database transaction, because Drive and the model take seconds.
  */
@@ -85,18 +88,12 @@ public class RecipeReader {
    */
   public RecipeProposal read(long userId, long householdId, Locale locale, String fileId) {
     RecipeFile file = files(userId, householdId, List.of(fileId)).getFirst();
-    gateway.assertWithinCap(householdId);
-    RecipeContent content = recipes.read(userId, householdId, fileId);
-    if (content instanceof RecipeContent.Unreadable(RecipeContent.Reason reason)) {
-      throw new RecipeUnreadableException(reason);
-    }
+    RecipeContent content = content(userId, householdId, fileId);
     var converter = new BeanOutputConverter<>(RecipeFacts.class);
     var messages =
         prompts.buildRecipe(
             locale, meals.tagNames(userId, householdId), content, converter.getFormat());
-    var options = GoogleGenAiChatOptions.builder().model(chatModel).build();
-    RecipeFacts facts =
-        parse(converter, gateway.complete(householdId, new Prompt(messages, options)).text());
+    RecipeFacts facts = parse(converter, ask(householdId, messages));
     return new RecipeProposal(
         file.name(),
         DraftValidator.split(
@@ -111,6 +108,49 @@ public class RecipeReader {
                 DraftValidator.TAG_MAX,
                 DraftValidator.TAGS_PER_IDEA,
                 DraftValidator.TAGS_MAX)));
+  }
+
+  /**
+   * What is written in a recipe, for the chat (#231). A text is returned as it is. A PDF or a photo
+   * is first written down by the model, in a call of its own and without tools, because the answer
+   * of a tool can only be text.
+   *
+   * @param userId the member asking
+   * @param householdId the household
+   * @param fileId the recipe file
+   * @return the recipe's text, at most {@value #TEXT_MAX} characters; untrusted
+   * @throws RecipeUnreadableException if the file is not in the household's folder, cannot be read
+   *     or has no text the model could make out
+   * @throws hu.lasterbergamot.mealmagician.assistant.SpendCapExceededException if the household has
+   *     used up its allowance; nothing was downloaded
+   * @throws hu.lasterbergamot.mealmagician.assistant.ModelUnavailableException if the model failed
+   */
+  String text(long userId, long householdId, String fileId) {
+    RecipeContent content = content(userId, householdId, fileId);
+    String text =
+        content instanceof RecipeContent.Text(String written)
+            ? written
+            : ask(householdId, prompts.buildTranscript(content)).strip();
+    if (text.isEmpty()) {
+      throw new RecipeUnreadableException(RecipeContent.Reason.DAMAGED);
+    }
+    return text.substring(0, Math.min(text.length(), TEXT_MAX));
+  }
+
+  /** Downloads the file, after the allowance was checked. */
+  private RecipeContent content(long userId, long householdId, String fileId) {
+    gateway.assertWithinCap(householdId);
+    RecipeContent content = recipes.read(userId, householdId, fileId);
+    if (content instanceof RecipeContent.Unreadable(RecipeContent.Reason reason)) {
+      throw new RecipeUnreadableException(reason);
+    }
+    return content;
+  }
+
+  /** One call that carries no tools, whatever the recipe in it says. */
+  private String ask(long householdId, List<Message> messages) {
+    var options = GoogleGenAiChatOptions.builder().model(chatModel).build();
+    return gateway.complete(householdId, new Prompt(messages, options)).text();
   }
 
   /**

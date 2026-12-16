@@ -20,7 +20,6 @@ Planned backend work, by `PLAN.md` phase. Move items to [[Current State: Backend
   [[Current State: Backend]] and [[AI Assistant]]. It is **on in the live app** since 2026-11-04 with
   the provisional model of D33. What is left is not code: the owner runs the eval (`task ai:eval`), reads the
   report and signs off the chat model. Run it after #229, so that it covers the recipe suggestions too.
-- **Phase 8:** recipes from Google Drive (epic #196, decision D34) are built (#197 to #205, #229) and described in
-  [[Current State: Backend]] and [[Recipes]]. What is left: the assistant reading one recipe to fill in a
-  meal's ingredients and tags (#231), and dropping the unused column `meal.recipe_url` (#206), one
+- **Phase 8:** recipes from Google Drive (epic #196, decision D34) are built (#197 to #205, #229, #231) and described in
+  [[Current State: Backend]] and [[Recipes]]. What is left: dropping the unused column `meal.recipe_url` (#206), one
   release after #205 and with the owner's OK, because it deletes data.

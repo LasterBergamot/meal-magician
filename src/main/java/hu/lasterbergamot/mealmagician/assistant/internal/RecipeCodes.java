@@ -73,7 +73,7 @@ final class RecipeCodes {
    *     made from the file's name
    */
   Optional<Choice> resolve(String code) {
-    RecipeFile file = code == null ? null : files.get(code.strip().toLowerCase(Locale.ROOT));
+    RecipeFile file = file(code).orElse(null);
     if (file == null) {
       return Optional.empty();
     }
@@ -84,6 +84,16 @@ final class RecipeCodes {
     return file.suggestedMealName().isEmpty()
         ? Optional.empty()
         : Optional.of(new Choice(null, file));
+  }
+
+  /**
+   * The file behind a code, whether or not a meal uses it.
+   *
+   * @param code the code, may be {@code null} or anything else the model wrote
+   * @return the file; empty when the code was not handed out in this request
+   */
+  Optional<RecipeFile> file(String code) {
+    return Optional.ofNullable(code).map(text -> files.get(text.strip().toLowerCase(Locale.ROOT)));
   }
 
   /**

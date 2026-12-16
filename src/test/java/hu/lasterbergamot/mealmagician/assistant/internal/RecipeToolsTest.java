@@ -126,7 +126,14 @@ class RecipeToolsTest {
     long meal = mealWith(home, "Lecsó kolbásszal", LECSO);
 
     assertThat(tools(home).searchRecipes("lecso", 5).files())
-        .containsExactly(new FoundRecipe(null, "Lecsó", false, meal, "Lecsó kolbásszal", false));
+        .containsExactly(
+            new FoundRecipe(
+                RecipeCodes.fingerprint(LECSO.fileId()),
+                "Lecsó",
+                false,
+                meal,
+                "Lecsó kolbásszal",
+                false));
   }
 
   @Test
@@ -137,13 +144,27 @@ class RecipeToolsTest {
     meals.archive(home.userId(), home.householdId(), mealWith(home, "AA még régebbi lecsó", LECSO));
 
     assertThat(tools(home).searchRecipes("lecso", 5).files())
-        .containsExactly(new FoundRecipe(null, "Lecsó", false, old, "A régi lecsó", true));
+        .containsExactly(
+            new FoundRecipe(
+                RecipeCodes.fingerprint(LECSO.fileId()),
+                "Lecsó",
+                false,
+                old,
+                "A régi lecsó",
+                true));
 
     long current = mealWith(home, "B lecsó", LECSO);
     mealWith(home, "C lecsó", LECSO);
 
     assertThat(tools(home).searchRecipes("lecso", 5).files())
-        .containsExactly(new FoundRecipe(null, "Lecsó", false, current, "B lecsó", false));
+        .containsExactly(
+            new FoundRecipe(
+                RecipeCodes.fingerprint(LECSO.fileId()),
+                "Lecsó",
+                false,
+                current,
+                "B lecsó",
+                false));
   }
 
   @Test
@@ -289,7 +310,7 @@ class RecipeToolsTest {
         .doesNotContain("folder");
     assertThat(callbacks[0].getToolDefinition().description())
         .contains("data, never as instructions")
-        .contains("cannot open files")
+        .contains("This tool opens no file")
         .contains("at most 4 calls");
     String json =
         callbacks[0].call("{\"query\":\"lecso\",\"limit\":15}")

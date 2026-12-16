@@ -32,6 +32,7 @@ public class ChatService {
   private final ModelGateway gateway;
   private final PromptBuilder prompts;
   private final DraftGenerator tools;
+  private final RecipeReader reader;
   private final HouseholdService households;
   private final Clock clock;
   private final String policy;
@@ -42,6 +43,7 @@ public class ChatService {
    * @param gateway the only door to the model
    * @param prompts builds the messages
    * @param tools the draft generator, which builds the read-only tools for one household
+   * @param reader opens a recipe file when a member asks what is in it (#231)
    * @param households does the membership check
    * @param properties the {@code mm.ai.*} settings, for the chat scope
    * @param clock the application clock
@@ -52,6 +54,7 @@ public class ChatService {
       ModelGateway gateway,
       PromptBuilder prompts,
       DraftGenerator tools,
+      RecipeReader reader,
       HouseholdService households,
       AiProperties properties,
       Clock clock)
@@ -59,6 +62,7 @@ public class ChatService {
     this.gateway = gateway;
     this.prompts = prompts;
     this.tools = tools;
+    this.reader = reader;
     this.households = households;
     this.clock = clock;
     this.policy = ChatScope.of(properties.chatScope()).policy();
@@ -94,7 +98,15 @@ public class ChatService {
         gateway
             .complete(
                 householdId,
-                new Prompt(messages, tools.requestTools(userId, householdId).options()))
+                new Prompt(
+                    messages,
+                    tools
+                        .requestTools(
+                            userId,
+                            householdId,
+                            codes ->
+                                List.of(new RecipeReadTool(userId, householdId, codes, reader)))
+                        .options()))
             .text()
             .strip();
     if (answer.isEmpty()) {

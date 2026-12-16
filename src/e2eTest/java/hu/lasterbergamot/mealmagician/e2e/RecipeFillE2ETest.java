@@ -21,7 +21,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * "Fill in from the recipe" on the meal form (#231) in a phone-sized and a desktop-sized window:
  * the button shows once a recipe is linked, the proposals land in the form's own fields next to
  * what the person typed, with several recipes the person chooses one, and only saving keeps
- * anything.
+ * anything. Then the chat opens a recipe it is asked about.
  *
  * <p>The stack runs with {@code fake-ai} and {@code fake-drive}, so nothing here reaches Google;
  * the scripted model proposes the same dish for every file.
@@ -120,6 +120,12 @@ class RecipeFillE2ETest {
         assertThat(page.locator("main").textContent())
             .contains("Krumpli", "tojás", "egytálétel")
             .doesNotContain("kolbász");
+
+        // The wizard opens a recipe when somebody asks what is in it.
+        page.navigate(BASE_URL + "/assistant");
+        page.locator("#chat-message").fill("Mi kell ehhez a recepthez?");
+        click(page.locator("#chat-form button[type=submit]"));
+        page.locator("#chat-thread:has-text('Opened: OK')").waitFor();
       } finally {
         freeTheFolder(page);
       }

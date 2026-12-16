@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -76,6 +77,12 @@ class ScriptedChatModel implements ChatModel {
 
   /** Part of the system prompt that reads one recipe file (#231). */
   static final String RECIPE_MARK = "You read ONE recipe";
+
+  /** Part of the system prompt that copies a PDF or a photo into text for the chat (#231). */
+  static final String TRANSCRIPT_MARK = "You copy ONE recipe";
+
+  /** A chat message with these words opens the first recipe file the folder has. */
+  static final String OPEN_MARKER = "Mi kell";
 
   private static final String RECIPE_ANSWER =
       "{\"ingredients\":[\"krumpli\",\"tojás\",\"kolbász\"],\"tags\":[\"egytálétel\"]}";
@@ -217,10 +224,17 @@ class ScriptedChatModel implements ChatModel {
     String system = prompt.getInstructions().getFirst().getText();
     boolean hungarian = system.contains("in Hungarian");
     String answer;
-    if (system.contains(RECIPE_MARK)) {
+    if (system.contains(TRANSCRIPT_MARK)) {
+      answer = "Copied recipe: 2 eggs";
+    } else if (system.contains(RECIPE_MARK)) {
       answer = recipeReply;
     } else if (system.contains(CHAT_MARK)) {
-      answer = chatReply != null ? chatReply : "Scripted answer: " + requestText;
+      answer =
+          chatReply != null
+              ? chatReply
+              : requestText.contains(OPEN_MARKER)
+                  ? openedRecipe(prompt)
+                  : "Scripted answer: " + requestText;
     } else if (system.contains(MENU_MARK)) {
       answer = menuReply != null ? menuReply : menuAnswer(libraryIds(prompt), recipeCode(prompt));
     } else {
@@ -320,6 +334,20 @@ class ScriptedChatModel implements ChatModel {
    */
   private DraftProposal.Idea recipeIdea(String recipe) {
     return new DraftProposal.Idea("The model's own name", ideaReason, null, null, recipe);
+  }
+
+  /** What a real model does when asked about a recipe: search, open the file, answer from it. */
+  private static String openedRecipe(Prompt prompt) {
+    String code = recipeCode(prompt);
+    for (ToolCallback callback :
+        ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks()) {
+      if (code != null && callback.getToolDefinition().name().equals("readRecipe")) {
+        JsonNode opened =
+            JSON.readTree(callback.call(JSON.writeValueAsString(Map.of("code", code))));
+        return "Opened: " + opened.path("status").asString() + " " + opened.path("text").asString();
+      }
+    }
+    return "Nothing to open";
   }
 
   /**

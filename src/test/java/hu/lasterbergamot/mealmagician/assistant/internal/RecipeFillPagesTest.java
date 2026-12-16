@@ -210,4 +210,32 @@ class RecipeFillPagesTest {
                     .andExpect(status().isTooManyRequests())))
         .contains("Elfogyott a varázsló e havi kerete");
   }
+
+  @Test
+  void theChatOpensARecipeSomebodyAsksAboutAndSaysThatItsContentsGoToGoogle() throws Exception {
+    assertThat(body(asAnna(get("/assistant")).andExpect(status().isOk())))
+        .contains("ha egy receptről kérdezed, annak a tartalmát is");
+
+    assertThat(
+            body(
+                asAnna(post("/assistant/chat").param("message", "Mi kell ehhez a recepthez?"))
+                    .andExpect(status().isOk())))
+        .contains("Opened: OK");
+    verify(drive).content(any(), any(), anyInt());
+
+    assertThat(body(asAnna(post("/assistant/chat").param("message", "Mi van szezonban?"))))
+        .contains("Scripted answer");
+    verify(drive).content(any(), any(), anyInt());
+  }
+
+  @Test
+  void theChatWithoutAFolderHasNothingToOpen() throws Exception {
+    recipes.disconnect(anna, home);
+
+    assertThat(
+            body(
+                asAnna(post("/assistant/chat").param("message", "Mi kell ehhez a recepthez?"))
+                    .andExpect(status().isOk())))
+        .contains("Nothing to open");
+  }
 }

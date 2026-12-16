@@ -173,7 +173,14 @@ class ToolOptionsTest {
             Duration.ofSeconds(120),
             "food-and-plan");
     var chat =
-        new ChatService(gateway, new PromptBuilder(), generator, households, properties, clock);
+        new ChatService(
+            gateway,
+            new PromptBuilder(),
+            generator,
+            mock(RecipeReader.class),
+            households,
+            properties,
+            clock);
 
     chat.reply(anna, home, Locale.ENGLISH, List.of(), "hi");
 

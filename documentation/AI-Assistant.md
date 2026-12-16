@@ -59,8 +59,8 @@ What leaves the app for Google Vertex AI (Gemini) in a request:
 
 What never leaves: display names and e-mail addresses (members appear as "member 1", "member 2"), the
 links and ids of recipe files, the contents of recipe files, and anything about another
-household. The assistant may say which recipe files a meal has, but it cannot open them or tell what is
-in them.
+household. The assistant may say which recipe files a meal has. What is in a
+file it learns only as described under "Reading one recipe" below.
 
 **The recipe folder.** The assistant can search the folder the way the Recipes page does: by file name, and
 by the text inside the files. Google Drive does that search, so the words the assistant looks for go there,
@@ -68,18 +68,24 @@ and the answer is only a list of names. "Mit főzzek tejfölből?" therefore fin
 "tejföl", but the assistant does not know the rest of that recipe. If Drive does not answer, it says that it
 could not look.
 
-**Reading one recipe.** This is the only time the **contents** of a recipe file go to Google Gemini: when a
-person presses "Fill in from the recipe" on the meal form (the note next to the button says so). The app
-fetches that one file from Drive and asks the model for its ingredients and a few tags. Nothing is read in the
-background, and drafts and the chat do not open files.
+**Reading one recipe.** The **contents** of a recipe file go to Google Gemini in two cases only, and the page says so
+both times:
+
+1. Somebody presses "Fill in from the recipe" on the meal form. The app fetches that one file from Drive and
+   asks the model for its ingredients and a few tags.
+2. Somebody asks the chat what is in a certain recipe ("Mi kell a rakott krumplihoz?"). The wizard finds the
+   file and opens it, at most two in one answer. If it cannot read it, it says so instead of guessing.
+
+Nothing is read in the background, and drafts, slot ideas and occasion menus never open a file.
 
 - It reads Google Docs, PDFs, Word files (`.docx`), JPEG and PNG pictures of up to 10 MB. From a text only
   the first 30,000 characters are used.
-- What the meal already has stays. New ingredients are added with a dashed border and new tags behind the
+- On the meal form, what the meal already has stays. New ingredients are added with a dashed border and new tags behind the
   others. A photo can be misread, so check them.
 - The file is forgotten after the call: it is not stored and not logged.
-- A recipe is somebody's text and could try to give the model orders. The call has no tools, so the model can
-  look nothing up and change nothing; its answer is only two lists of names, cleaned by the app.
+- A recipe is somebody's text and could try to give the model orders. On the meal form the call has no
+  tools, so the model can look nothing up and change nothing; its answer is only two lists of names, cleaned
+  by the app. The chat's tools can only read your own household's data, so the worst case is a wrong answer.
 - Each read counts towards the monthly allowance, which is checked before the file is fetched.
 
 Things to know:

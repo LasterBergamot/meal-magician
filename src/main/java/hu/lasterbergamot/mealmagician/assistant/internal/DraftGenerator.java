@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -323,6 +324,19 @@ public class DraftGenerator {
    * @return the options to send and the recipe codes to read the answer with
    */
   RequestTools requestTools(long userId, long householdId) {
+    return requestTools(userId, householdId, codes -> List.of());
+  }
+
+  /**
+   * The same with more tools for one feature, which are offered only while the recipes are on.
+   *
+   * @param userId the member asking; every tool call is made as them
+   * @param householdId the household
+   * @param more makes the extra tool objects, given the recipe codes of this request
+   * @return the options to send and the recipe codes to read the answer with
+   */
+  RequestTools requestTools(
+      long userId, long householdId, Function<RecipeCodes, List<Object>> more) {
     AssistantTools tools =
         new AssistantTools(
             userId,
@@ -338,14 +352,15 @@ public class DraftGenerator {
     // fail with a ClassCastException. It also needs the model id on every request: without it the
     // SDK falls back to its own default model, which this project has no access to (#183).
     RecipeCodes codes = new RecipeCodes(() -> meals.recipeUse(userId, householdId));
+    List<Object> offered = new ArrayList<>(List.of(tools));
+    if (recipes.enabled()) {
+      offered.add(new RecipeTools(userId, householdId, recipes, meals, codes, clock));
+      offered.addAll(more.apply(codes));
+    }
     var options =
         GoogleGenAiChatOptions.builder()
             .model(chatModel)
-            .toolCallbacks(
-                recipes.enabled()
-                    ? ToolCallbacks.from(
-                        tools, new RecipeTools(userId, householdId, recipes, meals, codes, clock))
-                    : ToolCallbacks.from(tools))
+            .toolCallbacks(ToolCallbacks.from(offered.toArray()))
             .build();
     return new RequestTools(options, codes);
   }

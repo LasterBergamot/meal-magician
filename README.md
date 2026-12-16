@@ -16,7 +16,7 @@ a person always accepts or discards.
 > assistant is off by default and on in the live app, with a provisional model (D33, see
 > [`documentation/AI-Assistant.md`](documentation/AI-Assistant.md)).
 > Recipes from a Google Drive folder (Phase 8: connect a folder, search it, link files to meals,
-> #197 to #205, #229) are built as well, also off by default and on in the live app, see [`documentation/Recipes.md`](documentation/Recipes.md).
+> #197 to #205, #229, #231) are built as well, also off by default and on in the live app, see [`documentation/Recipes.md`](documentation/Recipes.md).
 > Still open before v1.0.0: the owner's phone checks, Lighthouse and install (#134). The plan,
 > decisions and phases are in [`PLAN.md`](PLAN.md); the redesign of the look and navigation is in
 > [`plan-ui-redesign.md`](plan-ui-redesign.md).
