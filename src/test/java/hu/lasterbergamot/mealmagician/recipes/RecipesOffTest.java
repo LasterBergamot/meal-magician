@@ -77,11 +77,35 @@ class RecipesOffTest {
   }
 
   @Test
+  void theHouseholdPageHasNoFolderCardWhileOff() throws Exception {
+    String page =
+        mvc.perform(get("/households").with(signedInAs(user)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page).doesNotContain("/recipes/folder");
+  }
+
+  @Test
   void everyOtherRouteIsNotFound() throws Exception {
     mvc.perform(signed(get("/recipes"))).andExpect(status().isNotFound());
     mvc.perform(signed(get("/recipes/files"))).andExpect(status().isNotFound());
     mvc.perform(signed(post("/recipes/folder").param("link", "x")))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void theMealsPageHasNoMealsRecipesSwitch() throws Exception {
+    String html =
+        mvc.perform(get("/meals").with(signedInAs(user)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html).contains("Ételek").doesNotContain("href=\"/recipes\"");
   }
 
   @Test

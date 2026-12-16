@@ -57,6 +57,11 @@ public final class TenantEndpoints {
               POST,
               "/households/invites/{inviteId}/revoke",
               w -> Map.of("inviteId", w.homeInviteId())),
+          // recipe folder (#202): the owner's card; a plain member gets 204 on GET and 403 on POST
+          TenantEndpoint.forMembers(GET, "/recipes/folder", w -> NONE),
+          TenantEndpoint.ownerOnly(POST, "/recipes/folder", w -> NONE),
+          TenantEndpoint.ownerOnly(POST, "/recipes/folder/refresh", w -> NONE),
+          TenantEndpoint.ownerOnly(POST, "/recipes/folder/disconnect", w -> NONE),
           // occasions (#112): every member may plan occasions
           TenantEndpoint.forMembers(GET, "/occasions", w -> NONE),
           TenantEndpoint.forMembers(GET, "/occasions/new", w -> NONE),
@@ -216,5 +221,14 @@ public final class TenantEndpoints {
               "/assistant/occasions/{occasionId}/ideas",
               w -> Map.of("occasionId", w.homeOccasionId())),
           // the recipe picker's list (#199): every member may search the household's recipe folder
-          TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE));
+          TenantEndpoint.forMembers(GET, "/recipes/options", w -> NONE),
+          TenantEndpoint.forMembers(GET, "/recipes", w -> NONE),
+          // recipe files on a meal (#203): the meal must be the home household's
+          TenantEndpoint.forMembers(
+              POST, "/meals/{mealId}/recipes", w -> Map.of("mealId", w.homeMealId())),
+          TenantEndpoint.forMembers(
+              POST,
+              "/meals/{mealId}/recipes/{fileId}/remove",
+              w -> Map.of("mealId", w.homeMealId(), "fileId", "some-file-id-0001")),
+          TenantEndpoint.forMembers(GET, "/recipes/check", w -> NONE));
 }

@@ -54,6 +54,21 @@ assistant (Phase 7) are built; what is still open is the owner's phone checks (#
   `household/join.jte` is the page an invite link opens: a centred card with the household name and
   a Join button, or a danger alert with the reason the link was refused (the status code is 404,
   403 or 410) and a way back.
+- `recipes/_folder.jte` (#202): the owner-only "Recipe folder" card under the invites card. The
+  households page does not draw it: it holds one `div` that loads `GET /recipes/folder` on `load`
+  (`household` may not import `recipes`, and reading Drive takes a few seconds), and only when
+  `ctx.recipes()` is on and the person owns the current household. Not connected: three numbered
+  steps (share with the app's address as Viewer, copy the link, paste it), the address in a
+  read-only field with a Copy button (the `clipboard` component), and a link field with
+  `novalidate`, so the server judges a long Drive link. A refused link is 422 with the card, the
+  reason under the field (one message per `FolderProblem`; "not shared" says a new share can take
+  a few minutes) and the typed link kept. Connected: the folder's name, the file count, the
+  last-read time, a warning when the list is cut at its limit or Drive could not be reached, a
+  Refresh button and a Disconnect button behind a `ui/_confirm`. Every action answers with the
+  whole `#recipe-folder` section. A plain member gets 204 on the GET (no card) and 403 on each POST;
+  refresh is owner-only here, although the service lets any member refresh. The card shows the
+  app account's address to the owner only, and says that the account can read every file and
+  that all members see the file names.
 - `household/members.jte` and `household/_members.jte` (#43, R5b): the page at
   `/households/members` (linked from the current household's row on `/households`). Everyone sees
   the members as rows with an avatar (the initials come from `MemberRow.initials()`, which reuses
@@ -127,6 +142,42 @@ behaviour is in [[Current State: Backend]].
   name (`meal.recipes.open` / `meal.recipes.openSeveral`). The printed week and the public share
   page draw no icon and no link (D28). `PlannedMeal` and `MenuLine` carry the files as their last
   component.
+- **Recipes page (#204):** while the recipes feature is on (`ctx.recipes()`, `mm.recipes.enabled`),
+  a **Meals | Recipes switch** (`recipes/_switch.jte`) sits under the heading of the Meals page and
+  of `GET /recipes`. It looks like `ui/_segmented`, but the two segments change pages, so they are
+  plain links in a `nav` with `aria-current="page"`, not a tablist. The recipes page is not a
+  navigation destination (a sixth tab does not fit on a phone): `NavDestination.matching` maps
+  `/recipes` to Meals, so the Meals tab stays lit. With the feature off there is no switch and
+  `/recipes` is a 404. See "Recipes page" below.
+- **Recipe files on the form and the meal page (#203):** while the recipes feature is on
+  (`ctx.recipes()`), the form has a recipe picker right under the name (`ui/_combobox` with
+  `allowNew = false` and `include = "#meal-name"`, field `recipes`). Opening it suggests the files
+  that look like the meal's name; chips show the file's name and carry its Drive id; text that matches
+  no file cannot be added, with Enter or otherwise (Enter never saves the form while text is typed).
+  The controller resolves the posted ids with `RecipeResolver` before the save: a file the meal already
+  links is not asked from Drive, so saving works while Drive is down; an id outside the household's
+  folder is a 422 (`meal.error.recipes.*`) and the re-render keeps the known chips with their names
+  and draws the others as "Unknown file"; a form opened before the meal page changed its files is a
+  409 with the chips kept. With the feature off the form has no such field and saving leaves the
+  meal's files alone. `GET /meals/new?recipe=<id>` opens the form with that file linked and the
+  name filled in from the file (`RecipeFile.suggestedMealName()`); an unknown id, or a Drive that
+  does not answer, opens the empty form.
+  The meal page has a "Recipes" card (`meal/_recipes.jte`, `id="recipes"`, the target of the book
+  icon's `/meals/{id}#recipes`, `scroll-mt-20` below the phone's top bar): each file has a type icon
+  (`RecipeIcons`), its name as a link that opens `RecipeFile.href()` in a new tab, a place for a
+  badge and a remove button behind a `ui/_confirm`. "Add recipe" (`meal/_recipe_sheet.jte`) opens a
+  sheet whose search is the same combobox in submit mode: choosing a row posts the file id to
+  `POST /meals/{id}/recipes` at once; `POST /meals/{id}/recipes/{fileId}/remove` unlinks one (a file
+  someone else already removed is a quiet 200). Both answer with the card, which replaces the
+  section (and so closes the sheet and the confirms): 422 for a file outside the folder, Drive down or
+  more than 10 files, 409 when another change raced. After the page has loaded, a hidden loader asks
+  `GET /recipes/check?meal=<id>` (`RecipeCheckController`, `recipes/_check.jte`): it answers with
+  out-of-band swaps only, a "Not in the folder" badge on each file that is really gone and, when some
+  file could not be checked (Drive down, no folder, an untrustworthy list), one quiet note; such a
+  file is never flagged. With the feature off the card is a read-only list (and absent for a meal
+  with no files): no add or remove button, no check, and both routes are a 404. Tests:
+  `MealRecipesPagesTest`, `MealRecipesOffTest`, `MealPageModelsTest` and the browser test
+  `RecipePickerE2ETest` (form, sheet, remove, missing file, new meal from a file).
 - **Ingredients (#156):** the form has an ingredient picker (`ui/_combobox`, below) under the tags.
   `GET /meals/ingredients?q=` (`IngredientOptionsController`, a member-only route registered in
   `TenantEndpoints`) answers with the rows of the list only (`meal/_ingredient_options.jte`): the
@@ -159,6 +210,37 @@ behaviour is in [[Current State: Backend]].
   fragments, the form, the tenant cases), `MealPageModelsTest` covers the page models, and the
   browser test `MealPagesE2ETest` adds, finds, edits, archives and restores a meal at phone and
   desktop size.
+
+## Recipes page (#204)
+
+`GET /recipes` lists the files of the household's connected Google Drive folder (#199) with the
+meals that use them. `RecipesController`, `RecipesPageFactory`, `RecipesPage`, `RecipeRow` and
+`RecipeFilter` are in `recipes/internal`; the templates are `recipes/page.jte`, `_list.jte`, `_row.jte`
+and `_switch.jte`. The route is registered in `TenantEndpoints` (every member, no owner-only part).
+Every member sees the names of all files in the folder; the meals are the current household's only.
+
+- **The list.** Each file is a card: the icon of its kind (`RecipeKind`: text and PDF, table, picture,
+  book for anything else), its name (a link that opens the file in Drive in a new tab,
+  `rel="noopener noreferrer"`; the address is built by `RecipeFile.href()`), the subfolder it sits in,
+  and the meals that use it (links to their pages; an archived meal is marked "archived"), or a
+  gold "Not linked to any meal yet" badge. **Make a meal** links to `/meals/new?recipe=<id>` (the
+  form of #203 fills in the name and links the file). With no search text the files are in
+  Hungarian name order; with text they are ranked as in the recipe picker (names first, then files
+  Google found by their text, marked "found in the file's text"), at most 100.
+- **Not linked yet** is a chip (`ui/_chip`) that keeps only the files no meal uses. A file used only
+  by an archived meal counts as linked. The state is in the URL (`/recipes?q=leves&unlinked=true`,
+  `RecipeFilter`), so a reload, Back and a shared link show the same list. The search box and the
+  chip swap only `#recipes-results` (`_list.jte`, the same markup as the page; `Htmx.view`).
+- **The join** is done in memory, once per request, in `RecipesPageFactory`: the files come from
+  `RecipeService` (`status`, `list` or `search`), the uses from `MealService.recipeUse`.
+- **Empty states** (`ui/_empty`): no folder (the owner is told to connect one on the Household page,
+  with a button there; a member is told to ask the owner), an empty folder, "every file has a
+  meal" (the chip with nothing left) and "no match" (with a clear-filters button).
+- **When Drive does not answer** the page never turns that into "nothing found": with an older list
+  it shows that list under a warning; without one, a danger alert. A failed search inside the
+  files keeps the name matches under a warning. A folder cut at its limit shows an info alert.
+- **Sizes.** Cards are one column on a phone, two from `md` and three from `xl`. The name wraps
+  rather than being cut, and the links and buttons are at least 44 px tall.
 
 ## Week view (Phase 3, #97)
 
@@ -516,7 +598,8 @@ Every signed-in page is drawn inside the shell (`layout/_shell.jte`; `base.jte` 
   the page, and a bottom tab bar (`layout/_tabbar.jte`, 64 px plus the safe-area inset). The
   avatar opens a small menu: the person's name, the language choice, the theme choice, the admin
   link for instance admins, and sign-out. The tab bar hides while a text field has focus, which on a phone means the
-  on-screen keyboard is up.
+  on-screen keyboard is up. While something is
+  pressed it stays hidden, so that it cannot come back over a button and take the tap (#203).
 - **Desktop (768 px and up):** a sidebar (`layout/_sidebar.jte`, 248 px): the brand, the household
   switcher as a full-width row, a "Planner" section with the destinations (the current one is a
   violet row), and at the bottom the admin link (admins), the language choice, the theme choice, the collapse
@@ -530,7 +613,8 @@ Every signed-in page is drawn inside the shell (`layout/_shell.jte`; `base.jte` 
   icon), is listed only while `mm.ai.enabled` is on: `visible(ctx.assistant())` gets the setting from
   `ViewContext`, never from a static. A destination whose page is not built yet is left out the same
   way (a flag on the enum). `NavDestination.matching` picks the current tab from the request path, so
-  `/households/members` highlights Household and `/` highlights no tab.
+  `/households/members` highlights Household and `/` highlights no tab. `/recipes` (#204) is not a
+  destination: it highlights Meals, and the Meals | Recipes switch moves between the two.
 - **The household switcher** (`layout/_household_switcher.jte`) is in both shells. Its button opens
   a `ui/_sheet` (a bottom sheet on a phone, a centred dialog on a desktop) that lists **only the
   person's own households**, built from their memberships (`household.internal.HouseholdNavBean`).
@@ -711,7 +795,18 @@ use it: it has no chips (see "Suggesting text field" below).
 - **Parameters:** `id` (the input's id; the list is `<id>-listbox`), `name` (the form field of the
   chips), `label`, `hint`, `placeholder`, `chosenLabel` (names the chip list), `removeLabel` (a text
   with `{0}` for the chip, for example `ctx.t("meal.form.ingredients.remove", "{0}")`), `searchUrl`,
-  `selected` (the chips to draw) and `error`. The component carries no text of its own.
+  `selected` (the chips to draw, `ComboChip(value, label)`: the value is what the form posts, the
+  label what the chip shows; an ingredient has the same text for both, a recipe file its Drive id and
+  its name), `allowNew`, `include` and `error`. The component carries no text of its own.
+- **`allowNew` and `include` (#203):** `allowNew = true` (the ingredients) lets Enter and the "Add"
+  row create a chip from typed text. `allowNew = false` makes the field strict (`data-strict="true"`
+  on the root): only a listed row can be chosen, typed text that matches no row does nothing, and a
+  row carries `data-value` (posted) beside `data-label` (shown). Chip values are compared exactly
+  when strict (a file id is case-sensitive) and ignoring case and accents otherwise. `include` is an
+  htmx selector (or `null`) of one more field sent with each search; the recipe picker sends the
+  meal's name, never the whole form. A second mode, `data-submit` on a form that wraps the
+  component, makes choosing a row post that form (the file id in its hidden `file` input) instead of
+  adding a chip; the "Add recipe" sheet uses it with an always-visible list.
 - **ARIA:** the input is `role="combobox"` with `aria-expanded`, `aria-controls` (the list's id),
   `aria-autocomplete="list"` and `aria-activedescendant`; the list is a `role="listbox"` of
   `role="option"` rows, and the highlighted row has `aria-selected="true"`. Focus never leaves the
@@ -722,7 +817,7 @@ use it: it has no chips (see "Suggesting text field" below).
 - **Why the chips are hidden inputs:** each chip is a list item holding a hidden `<input
   name="…" value="…">`. The form post and the 422 re-render therefore carry the chips with no script
   state to rebuild. The Alpine `combobox` component (`app.js`, named methods only: `open`, `close`,
-  `move`, `choose`, `add`, `removeChip`, `backspace`, `onKeydown`) only clones a chip from an inert
+  `move`, `choose`, `add`, `pick`, `removeChip`, `backspace`, `onKeydown`) only clones a chip from an inert
   `<template>` or removes one.
 - **htmx:** the input has `hx-get=searchUrl`, `hx-trigger="input changed delay:150ms, focus"` and
   `hx-sync="this:replace"`, so an older answer never overwrites a newer one. Options already chosen
@@ -730,8 +825,8 @@ use it: it has no chips (see "Suggesting text field" below).
   delegation), and `mousedown` on the list is cancelled so the input keeps focus and the click is
   not lost.
 - **Tests:** `FormComponentsPageTest` (the ARIA wiring and the states), `IngredientOptionsPageTest`
-  (the list and the form), and the browser test `IngredientPickerE2ETest` (pick, search, add, save
-  at phone and desktop size).
+  (the list and the form), and the browser tests `IngredientPickerE2ETest` (pick, search, add, save
+  at phone and desktop size) and `RecipePickerE2ETest` (the strict mode and the sheet).
 
 ### Suggesting text field (#174)
 

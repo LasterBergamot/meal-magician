@@ -37,6 +37,8 @@ class NavDestinationTest {
     "/households/members, HOUSEHOLD",
     "/households/7/switch, HOUSEHOLD",
     "/meals, MEALS",
+    "/recipes, MEALS",
+    "/recipes/options, MEALS",
     "/occasions/3, OCCASIONS",
     "/assistant, ASSISTANT",
     "/assistant/chat, ASSISTANT"
@@ -46,7 +48,7 @@ class NavDestinationTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"/", "/login", "/join/abc", "/households-old", "/mealsx"})
+  @CsvSource({"/", "/login", "/join/abc", "/households-old", "/mealsx", "/recipesx"})
   void aPathOutsideEveryDestinationHighlightsNothing(String path) {
     assertThat(NavDestination.matching(path)).isNull();
   }

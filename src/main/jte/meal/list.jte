@@ -10,7 +10,8 @@
 @param QuickAdd quickBar
 <%-- The meal library (plan-ui-redesign.md section 8). The same URL answers an htmx request with
      _results only. From md up a quick-add bar sits under the heading; on a phone the floating add
-     button opens the quick-add sheet. The search box is inside a GET form, so Enter works without
+     button opens the quick-add sheet. While the recipes feature is on, the Meals | Recipes switch
+     (recipes/_switch) sits under the heading. The search box is inside a GET form, so Enter works without
      htmx too; its hx-* attributes swap only #meal-results while typing. --%>
 @template.layout.base(ctx = ctx, title = ctx.t("meal.title"), content = @`
   <section class="flex flex-col gap-6">
@@ -20,6 +21,12 @@
         @template.meal._link_button(variant = "primary", href = "/meals/new", label = ctx.t("meal.add"), icon = IconName.PLUS)
       @endif
     </div>
+
+    @if(ctx.recipes())
+      <div>
+        @template.recipes._switch(ctx = ctx, recipes = false)
+      </div>
+    @endif
 
     <div class="hidden md:block">
       @template.meal._quick(ctx = ctx, quick = quickBar)

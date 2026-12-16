@@ -32,6 +32,12 @@ public enum NavDestination {
    */
   ASSISTANT("/assistant", "nav.assistant", IconName.WAND, true);
 
+  /**
+   * The recipes page is not a destination of its own (a sixth tab does not fit on a phone). It is
+   * reached from the Meals page, so it lights the Meals tab.
+   */
+  private static final String RECIPES_PATH = "/recipes";
+
   private final String path;
   private final String labelKey;
   private final IconName icon;
@@ -92,8 +98,9 @@ public enum NavDestination {
    *
    * <p>A destination matches its own path and the pages below it, so {@code /households/members}
    * highlights Household. The address {@code /} only redirects, so it belongs to no destination and
-   * highlights nothing. Destinations that are not available match too, so a page reached by URL
-   * still gets its highlight once its tab appears.
+   * highlights nothing. {@code /recipes} and the pages below it highlight Meals. Destinations that
+   * are not available match too, so a page reached by URL still gets its highlight once its tab
+   * appears.
    *
    * @param requestPath the request's path, for example {@code /households/members}
    * @return the matching destination, or {@code null} when the page is in no navigation (the
@@ -109,6 +116,11 @@ public enum NavDestination {
   }
 
   private boolean matches(String requestPath) {
-    return requestPath.equals(path) || requestPath.startsWith(path + "/");
+    return isPathOrBelow(requestPath, path)
+        || (this == MEALS && isPathOrBelow(requestPath, RECIPES_PATH));
+  }
+
+  private static boolean isPathOrBelow(String requestPath, String base) {
+    return requestPath.equals(base) || requestPath.startsWith(base + "/");
   }
 }

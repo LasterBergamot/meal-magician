@@ -49,6 +49,11 @@ spring:
       # Has no off switch and opens a Google client at startup; AiConfig builds the same bean
       # when mm.ai.enabled=true instead.
       - org.springframework.ai.model.google.genai.autoconfigure.embedding.GoogleGenAiEmbeddingConnectionAutoConfiguration
+  mvc:
+    # Spring would open the session after every request, files included, only to put its id into an
+    # event nobody listens to. That cost a database round trip and could undo a sign-in that ran at
+    # the same time (#212, NoFlashMapManager has the whole story).
+    publish-request-handled-events: false
   session:
     # A phone should stay signed in for a month (the household app is not a bank).
     timeout: 30d

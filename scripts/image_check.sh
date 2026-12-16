@@ -7,7 +7,7 @@
 # `report` reads these environment variables:
 #   LIVE_REPORT   Trivy JSON of the version that was checked
 #   FRESH_REPORT  Trivy JSON of a trial image from `main` with today's updates (only read when
-#                 LIVE_REPORT holds problems)
+#                 LIVE_REPORT holds problems); empty when that build or its scan failed
 #   VERSION       the version that was checked, without the v
 #   IS_LIVE       `true` when that version is the live one, `false` for a trial by hand
 #   OWNER         who is assigned, so that GitHub sends them an e-mail
@@ -45,8 +45,13 @@ report() {
     return
   fi
 
-  fresh=$(count "$FRESH_REPORT")
-  echo "Version $VERSION: $(problems "$live"); a new build from main: $(problems "$fresh")."
+  if [[ -n "$FRESH_REPORT" ]]; then
+    fresh=$(count "$FRESH_REPORT")
+    echo "Version $VERSION: $(problems "$live"); a new build from main: $(problems "$fresh")."
+  else
+    fresh=unknown
+    echo "Version $VERSION: $(problems "$live"); the trial build from main failed."
+  fi
 
   body=$(mktemp)
   {
@@ -56,7 +61,9 @@ report() {
       echo "**This is a trial, there is nothing to do.** Somebody started the check by hand for v$VERSION, which is not the live version. It has **$(problems "$live")** rated high or critical for which a fix exists. For the live version the text would go on like this:"
     fi
     echo
-    if [[ "$fresh" == 0 ]]; then
+    if [[ "$fresh" == unknown ]]; then
+      echo "Whether a release is enough is not known: the trial build from \`main\` failed."
+    elif [[ "$fresh" == 0 ]]; then
       echo "A new build from \`main\` has none of them, so a release is all it takes."
     elif ((fresh < live)); then
       echo "A new build from \`main\` still has $(problems "$fresh"). A release helps; the rest needs a newer base image or library."
@@ -65,10 +72,13 @@ report() {
     fi
     echo
     echo "## What to do"
-    if ((fresh > 0)); then
+    if [[ "$fresh" == unknown ]]; then
+      echo "- Run [Image check]($REPO_URL/actions/workflows/image-check.yml) again by hand. Often a download just broke off, and the next run says what to do. If it fails again, its log shows why \`main\` cannot be built."
+    fi
+    if [[ "$fresh" != unknown ]] && ((fresh > 0)); then
       echo "- Look through the [open Dependabot pull requests]($REPO_URL/pulls/app%2Fdependabot) and merge the ones that bring the fixes. Merging one releases the app."
     fi
-    if ((fresh < live)); then
+    if [[ "$fresh" != unknown ]] && ((fresh < live)); then
       echo "- Open [Release]($REPO_URL/actions/workflows/release.yml), press **Run workflow**, leave the fields as they are and confirm. It rebuilds the app from \`main\` with today's updates and deploys it."
     fi
     echo "- The next monthly check closes this issue when the live version is clean. To check at once, run [Image check]($REPO_URL/actions/workflows/image-check.yml) by hand."

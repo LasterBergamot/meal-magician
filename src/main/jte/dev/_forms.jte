@@ -1,5 +1,6 @@
 @import java.util.List
 @import java.util.Map
+@import hu.lasterbergamot.mealmagician.shared.web.ComboChip
 @import hu.lasterbergamot.mealmagician.shared.web.FormOption
 @import hu.lasterbergamot.mealmagician.shared.web.SegmentOption
 @import hu.lasterbergamot.mealmagician.shared.web.ViewContext
@@ -81,19 +82,19 @@
         <span class="text-xs font-bold text-ink-muted">${ctx.t("dev.ui.state.default")}</span>
         @template.ui._combobox(id = "demo-combobox-default", name = "ingredients-default", label = ctx.t("dev.forms.combobox.label"), hint = ctx.t("dev.forms.combobox.hint"),
           placeholder = ctx.t("dev.forms.combobox.search"), chosenLabel = ctx.t("dev.forms.combobox.chosen"), removeLabel = ctx.t("dev.forms.combobox.remove", "{0}"),
-          searchUrl = "/meals/ingredients", selected = List.of(), error = null)
+          searchUrl = "/meals/ingredients", selected = List.of(), allowNew = true, include = null, error = null)
       </div>
       <div class="flex flex-col gap-2">
         <span class="text-xs font-bold text-ink-muted">${ctx.t("dev.forms.state.value")}</span>
         @template.ui._combobox(id = "demo-combobox-chips", name = "ingredients-chips", label = ctx.t("dev.forms.combobox.label"), hint = null,
           placeholder = ctx.t("dev.forms.combobox.search"), chosenLabel = ctx.t("dev.forms.combobox.chosen"), removeLabel = ctx.t("dev.forms.combobox.remove", "{0}"),
-          searchUrl = "/meals/ingredients", selected = List.of(ctx.t("dev.forms.combobox.sample1"), ctx.t("dev.forms.combobox.sample2")), error = null)
+          searchUrl = "/meals/ingredients", selected = ComboChip.ofAll(List.of(ctx.t("dev.forms.combobox.sample1"), ctx.t("dev.forms.combobox.sample2"))), allowNew = true, include = null, error = null)
       </div>
       <div class="flex flex-col gap-2">
         <span class="text-xs font-bold text-ink-muted">${ctx.t("dev.forms.state.error")}</span>
         @template.ui._combobox(id = "demo-combobox-error", name = "ingredients-error", label = ctx.t("dev.forms.combobox.label"), hint = null,
           placeholder = ctx.t("dev.forms.combobox.search"), chosenLabel = ctx.t("dev.forms.combobox.chosen"), removeLabel = ctx.t("dev.forms.combobox.remove", "{0}"),
-          searchUrl = "/meals/ingredients", selected = List.of(ctx.t("dev.forms.combobox.sample1")), error = ctx.t("dev.forms.combobox.error"))
+          searchUrl = "/meals/ingredients", selected = ComboChip.ofAll(List.of(ctx.t("dev.forms.combobox.sample1"))), allowNew = true, include = null, error = ctx.t("dev.forms.combobox.error"))
       </div>
     </div>
   </div>

@@ -46,6 +46,15 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     dropped**. `RecipeService.check` says OK, MISSING or UNKNOWN and never MISSING when unsure.
   - **Picker list.** `GET /recipes/options?q=&name=` (`RecipeOptionsController`,
     `recipes/_options.jte`) returns `<li role="option" data-value data-label>` rows and one notice row.
+  - **Meal form, meal page and check (#203).** The form posts only Drive file ids (`recipes`);
+    `MealFormController` resolves them with `catalog.internal.RecipeResolver` before `MealService`
+    runs (ids the meal already links come from the meal, so a save works while Drive is down), and
+    passes `null` files when the feature is off, which leaves the meal's files alone.
+    `MealRecipesController` (`POST /meals/{id}/recipes` and `.../{fileId}/remove`, a 404 while off)
+    links and unlinks one file at once. `RecipeCheckController` (`GET /recipes/check?meal=<id>`, in
+    `recipes`) is the one route there that reads a meal: it asks `RecipeService.check` and answers
+    with out-of-band badges for MISSING files and a note when some file is UNKNOWN.
+    `GET /meals/new?recipe=<id>` starts a meal from one file.
   - **Wiring.** `CatalogRecipeLookup` implements `catalog.RecipeFileLookup` (only while on);
     `RecipesSwitchBean` feeds the `recipes` flag of `ViewContext`; `ProductionConfigGuard` refuses
     `fake-drive` and a missing `MM_RECIPES_ACCOUNT`. Setup: `Hosting-Setup.md` part 10.
