@@ -103,6 +103,19 @@ class ImageCheckScriptTest {
   }
 
   @Test
+  void withoutATrialBuildTheOwnerStillHearsAboutTheProblem() throws Exception {
+    run("report", scan("live.json", 3), "", true);
+
+    assertThat(calls()).contains("issue create").contains("--assignee the-owner");
+    assertThat(body())
+        .contains("The live version (v1.0.12) has **3 known problems**")
+        .contains("the trial build from `main` failed")
+        .contains("again by hand")
+        .doesNotContain("/actions/workflows/release.yml")
+        .doesNotContain("Dependabot");
+  }
+
+  @Test
   void theReportNeverNamesAProblemBecauseTheRepoIsPublic() throws Exception {
     String output = report(3, 1, true);
 
