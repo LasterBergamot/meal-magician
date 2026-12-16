@@ -12,7 +12,10 @@ import java.util.List;
  * @param range the week's dates, already formatted for the member's language
  * @param summary the model's one-line summary, or {@code null}
  * @param libraryCount how many items are meals from the library
- * @param ideaCount how many items are ideas that are not in the library yet
+ * @param ideaCount how many items are ideas the model made up
+ * @param recipeCount how many items are recipe files without a meal (#229)
+ * @param newMealCount how many library meals accepting makes; fewer than {@code recipeCount} when
+ *     one recipe is planned on several days
  * @param days the days that have items, in date order
  * @param refineText what the member typed in the follow-up box (kept after an error)
  * @param refineHints the ticked quick-request chips of the follow-up form, as their keys
@@ -26,6 +29,8 @@ public record DraftPage(
     String summary,
     int libraryCount,
     int ideaCount,
+    int recipeCount,
+    int newMealCount,
     List<Day> days,
     String refineText,
     List<String> refineHints,
@@ -51,6 +56,7 @@ public record DraftPage(
    * @param name the meal's or the idea's name
    * @param reason the model's reason, or {@code null}
    * @param ingredients the idea's ingredients as one line, or {@code null}
+   * @param recipeHref where the recipe file of an idea opens, or {@code null}
    * @param justAdded {@code true} for an idea the member has just added to the library, which is
    *     now a normal row with a note; focus lands on it
    */
@@ -62,15 +68,16 @@ public record DraftPage(
       String name,
       String reason,
       String ingredients,
+      String recipeHref,
       boolean justAdded) {}
 
   /**
    * Whether the draft has anything the plan could take.
    *
-   * @return {@code true} if at least one item is a library meal
+   * @return {@code true} if at least one item is a library meal or a recipe
    */
   public boolean acceptable() {
-    return libraryCount > 0;
+    return libraryCount + recipeCount > 0;
   }
 
   /**

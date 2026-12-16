@@ -18,5 +18,5 @@
   </div>
 @endfor
 @if(notice != null)
-  @template.ui._alert(kind = notice.kind(), title = ctx.t("assistant.error.title"), message = ctx.t(notice.messageKey()), action = null)
+  @template.ui._alert(kind = notice.kind(), title = ctx.t("assistant.error.title"), message = notice.text(ctx), action = null)
 @endif

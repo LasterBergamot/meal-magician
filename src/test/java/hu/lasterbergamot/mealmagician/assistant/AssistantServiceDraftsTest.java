@@ -117,7 +117,8 @@ class AssistantServiceDraftsTest {
                     null,
                     null,
                     java.util.List.of(),
-                    java.util.List.of())
+                    java.util.List.of(),
+                    null)
                 .idea())
         .isFalse();
   }

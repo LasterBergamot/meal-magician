@@ -48,10 +48,17 @@ public record DraftProposal(
    * @param reason why it suits this household, one short sentence
    * @param tags a few short tags, may be empty
    * @param ingredients the main ingredients, names only, may be empty
+   * @param recipe the code of the recipe file this dish comes from, or {@code null} when the model
+   *     made the dish up; with a code, the server takes the name from the file and ignores the tags
+   *     and ingredients
    */
   public record Idea(
       @JsonPropertyDescription("Short name of the meal") String name,
       @JsonPropertyDescription("One short sentence on why it suits this household") String reason,
       @JsonPropertyDescription("A few short tags such as 'quick' or 'soup'") List<String> tags,
-      @JsonPropertyDescription("Main ingredients, names only") List<String> ingredients) {}
+      @JsonPropertyDescription("Main ingredients, names only") List<String> ingredients,
+      @JsonPropertyDescription(
+              "The code of a recipe file that searchRecipes returned, when the dish is that"
+                  + " recipe; otherwise null")
+          String recipe) {}
 }

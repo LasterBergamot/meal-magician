@@ -68,7 +68,7 @@ class AssistantChatDelegationTest {
   @Test
   void theMenuCallsAreHandedToTheMenuLogic() {
     var menus = mock(MenuSuggester.class);
-    var suggestions = new MenuSuggestions(List.of(), List.of());
+    var suggestions = new MenuSuggestions(List.of(), List.of(), List.of());
     when(menus.suggest(1, 2, Locale.ENGLISH, 5)).thenReturn(suggestions);
     when(menus.addIdea(anyLong(), anyLong(), anyLong(), anyString(), anyList(), anyList()))
         .thenReturn("Lecsó");

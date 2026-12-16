@@ -337,15 +337,19 @@ public final class Checks {
   }
 
   /**
-   * At most five ideas, an idea is never a library meal in disguise, and an item is either a
-   * library meal or an idea, never both (ideas are never planned by themselves).
+   * At most five made-up ideas (recipe files without a meal are counted apart, #229), an idea is
+   * never a library meal in disguise, and an item is either a library meal or an idea, never both
+   * (ideas are never planned by themselves).
    *
    * @param draft the week draft
    * @param fixture the library, to spot an "idea" that already exists
    * @return a failure naming what is wrong, else a pass
    */
   static Result ideasCap(DraftView draft, Fixture fixture) {
-    List<DraftItemView> ideas = draft.items().stream().filter(i -> i.ideaName() != null).toList();
+    List<DraftItemView> ideas =
+        draft.items().stream()
+            .filter(i -> i.ideaName() != null && i.recipeFileId() == null)
+            .toList();
     if (ideas.size() > MAX_IDEAS) {
       return Result.fail(ideas.size() + " ideas, at most " + MAX_IDEAS + " are allowed");
     }

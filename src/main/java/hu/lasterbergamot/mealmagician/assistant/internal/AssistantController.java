@@ -6,6 +6,7 @@ import hu.lasterbergamot.mealmagician.assistant.DraftClosedException;
 import hu.lasterbergamot.mealmagician.assistant.DraftGenerationException;
 import hu.lasterbergamot.mealmagician.assistant.DraftView;
 import hu.lasterbergamot.mealmagician.assistant.ModelUnavailableException;
+import hu.lasterbergamot.mealmagician.assistant.RecipeSuggestionException;
 import hu.lasterbergamot.mealmagician.assistant.SlotSuggestion;
 import hu.lasterbergamot.mealmagician.assistant.SpendCapExceededException;
 import hu.lasterbergamot.mealmagician.household.CurrentHousehold;
@@ -301,7 +302,8 @@ class AssistantController {
    * @param itemId the idea item
    * @param response the response
    * @param model receives the page
-   * @return the draft with the idea as a library meal; the conflict banner (409) if the draft was
+   * @return the draft with the idea as a library meal; with 422, the unchanged draft and an alert
+   *     if the idea's recipe file cannot be used; the conflict banner (409) if the draft was
    *     accepted
    */
   @PostMapping("/drafts/{id}/items/{itemId}/idea")
@@ -318,10 +320,15 @@ class AssistantController {
         response,
         model,
         () -> {
-          DraftView draft = assistant.addIdeaToLibrary(user.userId(), household.id(), id, itemId);
-          model.addAttribute(
-              "page", pages.page(draft, locale(), itemId, "", List.of(), null, null));
-          return "assistant/_draft";
+          try {
+            DraftView draft = assistant.addIdeaToLibrary(user.userId(), household.id(), id, itemId);
+            model.addAttribute(
+                "page", pages.page(draft, locale(), itemId, "", List.of(), null, null));
+            return "assistant/_draft";
+          } catch (RecipeSuggestionException refused) {
+            return refused(
+                assistant.draft(user.userId(), household.id(), id), refused, response, model);
+          }
         });
   }
 
@@ -377,6 +384,8 @@ class AssistantController {
                 "page",
                 pages.page(draft, locale(), -1, "", List.of(), null, ErrorNotice.acceptRefused()));
             return "assistant/_draft";
+          } catch (RecipeSuggestionException refused) {
+            return refused(draft, refused, response, model);
           }
         });
   }
@@ -455,7 +464,9 @@ class AssistantController {
               day.toString(),
               type.name(),
               found.stream()
-                  .map(s -> new SlotSuggestionPage.Row(s.mealId(), s.mealName(), s.reason()))
+                  .map(s ->
+                      new SlotSuggestionPage.Row(
+                          s.mealId(), s.mealName(), s.reason(), s.recipeFileId()))
                   .toList()));
     } catch (SpendCapExceededException cap) {
       response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
@@ -468,6 +479,50 @@ class AssistantController {
           SlotSuggestionPage.failed(day.toString(), type.name(), ErrorNotice.unavailable()));
     }
     return "assistant/_slot";
+  }
+
+  /**
+   * Plans a suggested recipe that has no meal yet: makes the meal, with the file linked, and puts
+   * it into the slot.
+   *
+   * @param user the signed-in person
+   * @param household the household of the request
+   * @param date the slot's day, {@code YYYY-MM-DD}
+   * @param slotType the slot type
+   * @param fileId the recipe file, from the suggestion the member chose; anything that is not a
+   *     file of the household's recipe folder is refused
+   * @param request the current request
+   * @param response the response
+   * @param model receives the alert when the recipe cannot be used
+   * @return a redirect to the week at that day; with 422, an alert that replaces the suggestion if
+   *     the recipe cannot be used
+   * @throws ResponseStatusException (400) if {@code date} or {@code slotType} is missing or invalid
+   */
+  @PostMapping("/slot/recipe")
+  String slotRecipe(
+      @AuthenticationPrincipal SignedInUser user,
+      CurrentHousehold household,
+      @RequestParam(required = false) String date,
+      @RequestParam(required = false) String slotType,
+      @RequestParam(defaultValue = "") String fileId,
+      HttpServletRequest request,
+      HttpServletResponse response,
+      Model model) {
+    LocalDate day = parseDate(date);
+    SlotType type = parseSlotType(slotType);
+    try {
+      assistant.planRecipe(user.userId(), household.id(), day, type, fileId);
+    } catch (RecipeSuggestionException refused) {
+      response.setStatus(HttpServletResponse.SC_UNPROCESSABLE_CONTENT);
+      model.addAttribute("notice", ErrorNotice.recipe(refused));
+      return "assistant/_recipe_problem";
+    }
+    String week = "/plan?week=" + WeekCodes.codeOf(day);
+    Htmx.redirect(request, response, week + "#day-" + day);
+    if (isSamePage(request.getHeader("HX-Current-URL"), week)) {
+      response.setHeader("HX-Refresh", "true");
+    }
+    return null;
   }
 
   /**
@@ -532,6 +587,18 @@ class AssistantController {
     response.setHeader("HX-Reswap", "innerHTML");
     model.addAttribute("reloadHref", reloadHref == null ? "/plan" : reloadHref);
     return "plan/_conflict";
+  }
+
+  /** The unchanged draft with an alert that says why a recipe could not become a meal. */
+  private String refused(
+      DraftView draft,
+      RecipeSuggestionException refused,
+      HttpServletResponse response,
+      Model model) {
+    response.setStatus(HttpServletResponse.SC_UNPROCESSABLE_CONTENT);
+    model.addAttribute(
+        "page", pages.page(draft, locale(), -1, "", List.of(), null, ErrorNotice.recipe(refused)));
+    return "assistant/_draft";
   }
 
   private Locale locale() {

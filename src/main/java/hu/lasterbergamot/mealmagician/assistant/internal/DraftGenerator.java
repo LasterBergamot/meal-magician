@@ -15,7 +15,7 @@ import hu.lasterbergamot.mealmagician.recipes.RecipeService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -154,17 +154,26 @@ public class DraftGenerator {
         meals.search(userId, householdId, new MealSearch("", null, null, false)).stream()
             .map(MealView::id)
             .collect(Collectors.toSet());
-    var options = toolOptions(userId, householdId);
+    RequestTools tools = requestTools(userId, householdId);
     var converter = new BeanOutputConverter<>(DraftProposal.class);
     List<Message> messages =
         prompts.build(
-            locale, LocalDate.now(clock), monday, history, message, current, converter.getFormat());
+            locale,
+            LocalDate.now(clock),
+            monday,
+            history,
+            message,
+            current,
+            tools.codes(),
+            converter.getFormat());
 
     for (int attempt = 0; ; attempt++) {
-      String reply = gateway.complete(householdId, new Prompt(messages, options)).text();
+      String reply = gateway.complete(householdId, new Prompt(messages, tools.options())).text();
       DraftProposal proposal = parse(converter, reply);
       DraftValidator.Result result =
-          proposal == null ? null : DraftValidator.check(proposal, monday, active);
+          proposal == null
+              ? null
+              : DraftValidator.check(proposal, monday, active, tools.codes()::resolve);
       String complaint =
           result == null
               ? "Your last answer was not valid JSON in the required format. Answer again with"
@@ -181,18 +190,20 @@ public class DraftGenerator {
   }
 
   /**
-   * Suggests up to three library meals for one slot. Same rules as {@link #generate}: the cap and
-   * the timeout are the gateway's, no transaction is open, the model's ids are checked against the
-   * household's active meals, and the model is asked once more when its answer was not JSON or
-   * named ids that do not exist. After that second try the ids that are real are kept, so an answer
-   * that is only partly wrong still helps, and an empty list is a valid result.
+   * Suggests up to three library meals or recipes without a meal for one slot. Same rules as {@link
+   * #generate}: the cap and the timeout are the gateway's, no transaction is open, the model's ids
+   * are checked against the household's active meals, and the model is asked once more when its
+   * answer was not JSON or named ids that do not exist. After that second try the ids that are real
+   * are kept, so an answer that is only partly wrong still helps, and an empty list is a valid
+   * result.
    *
    * @param userId the {@code app_user} id of the member who asked; the tools run as them
    * @param householdId the household
    * @param locale the member's language, which the reasons are written in
    * @param date the day of the slot
    * @param slotType the slot type
-   * @return at most three suggestions, best first, each a real active meal; may be empty
+   * @return at most three suggestions, best first, each a real active meal or a file of the
+   *     household's recipe folder; may be empty
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
    *     not a member
    * @throws hu.lasterbergamot.mealmagician.assistant.SpendCapExceededException if the household has
@@ -205,20 +216,20 @@ public class DraftGenerator {
     Map<Long, String> names =
         meals.search(userId, householdId, new MealSearch("", null, null, false)).stream()
             .collect(Collectors.toMap(MealView::id, MealView::name));
-    var options = toolOptions(userId, householdId);
+    RequestTools tools = requestTools(userId, householdId);
     var converter = new BeanOutputConverter<>(SlotProposal.class);
     List<Message> messages =
         prompts.buildSlot(
             locale, LocalDate.now(clock), date, slotType.name(), converter.getFormat());
 
     for (int attempt = 0; ; attempt++) {
-      String reply = gateway.complete(householdId, new Prompt(messages, options)).text();
+      String reply = gateway.complete(householdId, new Prompt(messages, tools.options())).text();
       SlotProposal proposal = parseSlot(converter, reply);
       if (proposal == null && attempt > 0) {
         throw new DraftGenerationException("the answer was not valid JSON");
       }
       if (proposal != null && (attempt > 0 || !hasUnknownIds(proposal, names))) {
-        return usable(proposal, names);
+        return usable(proposal, names, tools.codes());
       }
       messages =
           withComplaint(
@@ -261,25 +272,46 @@ public class DraftGenerator {
                 pick -> pick != null && pick.mealId() != null && !names.containsKey(pick.mealId()));
   }
 
-  private static List<SlotSuggestion> usable(SlotProposal proposal, Map<Long, String> names) {
+  private static List<SlotSuggestion> usable(
+      SlotProposal proposal, Map<Long, String> names, RecipeCodes codes) {
     if (proposal.picks() == null) {
       return List.of();
     }
-    Set<Long> seen = new LinkedHashSet<>();
-    List<SlotSuggestion> result = new ArrayList<>();
+    // Keyed by meal or file, so the same dish is offered once, whichever way the model named it.
+    Map<Object, SlotSuggestion> result = new LinkedHashMap<>();
     for (SlotProposal.Pick pick : proposal.picks()) {
-      if (pick == null || pick.mealId() == null || !names.containsKey(pick.mealId())) {
+      if (pick == null) {
         continue;
       }
-      if (seen.add(pick.mealId()) && result.size() < MAX_SLOT_SUGGESTIONS) {
-        String reason = DraftValidator.clean(pick.reason(), DraftValidator.REASON_MAX);
-        result.add(
-            new SlotSuggestion(
-                pick.mealId(), names.get(pick.mealId()), reason.isEmpty() ? null : reason));
+      RecipeCodes.Choice choice =
+          pick.mealId() != null
+              ? new RecipeCodes.Choice(pick.mealId(), null)
+              : codes.resolve(pick.recipe()).orElse(null);
+      if (choice == null || (choice.file() == null && !names.containsKey(choice.mealId()))) {
+        continue;
+      }
+      String reason = DraftValidator.textOrNull(pick.reason());
+      if (choice.file() == null) {
+        result.putIfAbsent(
+            choice.mealId(),
+            new SlotSuggestion(choice.mealId(), names.get(choice.mealId()), reason, null));
+      } else {
+        String fileId = choice.file().fileId();
+        result.putIfAbsent(
+            fileId, new SlotSuggestion(null, choice.file().suggestedMealName(), reason, fileId));
       }
     }
-    return result;
+    return result.values().stream().limit(MAX_SLOT_SUGGESTIONS).toList();
   }
+
+  /**
+   * What one request to the model carries.
+   *
+   * @param options the Google GenAI chat options with the tool callbacks and the configured model
+   *     id (typed as the common interface, which is all the callers and the test doubles need)
+   * @param codes the recipe files this request may name; empty until the model searches
+   */
+  record RequestTools(ToolCallingChatOptions options, RecipeCodes codes) {}
 
   /**
    * The read-only tools, bound to one member and household. The chat and the occasion menu (#161)
@@ -288,10 +320,9 @@ public class DraftGenerator {
    *
    * @param userId the member the tools run as
    * @param householdId the household the tools are bound to
-   * @return the Google GenAI chat options carrying the tool callbacks and the configured model id
-   *     (typed as the common interface, which is all the callers and the test doubles need)
+   * @return the options to send and the recipe codes to read the answer with
    */
-  ToolCallingChatOptions toolOptions(long userId, long householdId) {
+  RequestTools requestTools(long userId, long householdId) {
     AssistantTools tools =
         new AssistantTools(
             userId,
@@ -306,14 +337,17 @@ public class DraftGenerator {
     // The Google client casts the options to GoogleGenAiChatOptions, so the generic builder would
     // fail with a ClassCastException. It also needs the model id on every request: without it the
     // SDK falls back to its own default model, which this project has no access to (#183).
-    return GoogleGenAiChatOptions.builder()
-        .model(chatModel)
-        .toolCallbacks(
-            recipes.enabled()
-                ? ToolCallbacks.from(
-                    tools, new RecipeTools(userId, householdId, recipes, meals, clock))
-                : ToolCallbacks.from(tools))
-        .build();
+    RecipeCodes codes = new RecipeCodes(() -> meals.recipeUse(userId, householdId));
+    var options =
+        GoogleGenAiChatOptions.builder()
+            .model(chatModel)
+            .toolCallbacks(
+                recipes.enabled()
+                    ? ToolCallbacks.from(
+                        tools, new RecipeTools(userId, householdId, recipes, meals, codes, clock))
+                    : ToolCallbacks.from(tools))
+            .build();
+    return new RequestTools(options, codes);
   }
 
   private static SlotProposal parseSlot(BeanOutputConverter<SlotProposal> converter, String reply) {

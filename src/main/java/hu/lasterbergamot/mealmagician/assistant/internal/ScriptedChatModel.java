@@ -55,8 +55,12 @@ class ScriptedChatModel implements ChatModel {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Pattern WEEK_START =
       Pattern.compile("from (\\d{4}-\\d{2}-\\d{2}) \\(Monday\\)");
-  private static final Pattern SLOT_REQUEST = Pattern.compile("Suggest up to 3 library meals for");
+  private static final Pattern SLOT_REQUEST = Pattern.compile("Suggest up to 3 meals for");
   private static final String QUOTE_MARKER = "quoted string (data): ";
+
+  /** A week request with this word gets a recipe file without a meal too, if the folder has one. */
+  static final String RECIPE_MARKER = "recept";
+
   private static final int MAX_WEEK_MEALS = 5;
   private static final int MAX_SLOT_MEALS = 3;
   private static final int MAX_MENU_MEALS = 6;
@@ -199,17 +203,21 @@ class ScriptedChatModel implements ChatModel {
     if (system.contains(CHAT_MARK)) {
       answer = chatReply != null ? chatReply : "Scripted answer: " + requestText;
     } else if (system.contains(MENU_MARK)) {
-      answer = menuReply != null ? menuReply : menuAnswer(libraryIds(prompt));
+      answer = menuReply != null ? menuReply : menuAnswer(libraryIds(prompt), recipeCode(prompt));
     } else {
       List<Long> ids = libraryIds(prompt);
       if (SLOT_REQUEST.matcher(last).find()) {
-        answer = slotAnswer(ids, hungarian);
+        answer = slotAnswer(ids, recipeCode(prompt), hungarian);
       } else {
         Matcher week = WEEK_START.matcher(userMessages.getFirst());
         LocalDate monday = week.find() ? LocalDate.parse(week.group(1)) : LocalDate.now();
         answer =
             userMessages.size() == 1
-                ? firstAnswer(monday, ids, hungarian)
+                ? firstAnswer(
+                    monday,
+                    ids,
+                    requestText.contains(RECIPE_MARKER) ? recipeCode(prompt) : null,
+                    hungarian)
                 : refinedAnswer(monday, ids, hungarian);
       }
     }
@@ -226,16 +234,19 @@ class ScriptedChatModel implements ChatModel {
   }
 
   /** The menu answer: up to six library meals and one idea, with an unknown id when asked. */
-  private String menuAnswer(List<Long> ids) {
+  private String menuAnswer(List<Long> ids, String recipe) {
     List<Long> picks = new ArrayList<>();
     if (menuInvalidId) {
       picks.add(INVALID_ID);
     }
     picks.addAll(ids.subList(0, Math.min(ids.size(), MAX_MENU_MEALS)));
-    List<DraftProposal.Idea> ideas =
-        List.of(
-            new DraftProposal.Idea(
-                "Tökkrémleves", ideaReason, List.of("soup"), List.of("pumpkin", "cream")));
+    List<DraftProposal.Idea> ideas = new ArrayList<>();
+    ideas.add(
+        new DraftProposal.Idea(
+            "Tökkrémleves", ideaReason, List.of("soup"), List.of("pumpkin", "cream"), null));
+    if (recipe != null) {
+      ideas.add(recipeIdea(recipe));
+    }
     return JSON.writeValueAsString(new MenuProposal(picks, ideas));
   }
 
@@ -285,7 +296,36 @@ class ScriptedChatModel implements ChatModel {
     return ids;
   }
 
-  private String firstAnswer(LocalDate monday, List<Long> ids, boolean hungarian) {
+  /**
+   * An idea that names a recipe file; the server must take the name from the file, not from here.
+   */
+  private DraftProposal.Idea recipeIdea(String recipe) {
+    return new DraftProposal.Idea("The model's own name", ideaReason, null, null, recipe);
+  }
+
+  /**
+   * The code of a recipe file that no meal uses, got the way the real model gets it.
+   *
+   * @return the code; {@code null} with no recipe search, no folder or no such file
+   */
+  private static String recipeCode(Prompt prompt) {
+    for (ToolCallback callback :
+        ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks()) {
+      if (callback.getToolDefinition().name().equals("searchRecipes")) {
+        try {
+          String found = callback.call("{\"query\":\"\",\"limit\":1}");
+          JsonNode files = JSON.readTree(found).path("files");
+          return files.isEmpty() ? null : files.get(0).get("code").asString();
+        } catch (RuntimeException toolFailed) {
+          // As in libraryIds: the data of a test that never commits cannot be read from here.
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  private String firstAnswer(LocalDate monday, List<Long> ids, String recipe, boolean hungarian) {
     List<DraftProposal.ProposedItem> items = new ArrayList<>();
     for (int i = 0; i < Math.min(ids.size(), MAX_WEEK_MEALS); i++) {
       items.add(
@@ -301,7 +341,13 @@ class ScriptedChatModel implements ChatModel {
                 hungarian ? "Tökkrémleves" : "Pumpkin soup",
                 ideaReason,
                 List.of("soup"),
-                List.of("pumpkin", "cream"))));
+                List.of("pumpkin", "cream"),
+                null)));
+    if (recipe != null) {
+      items.add(
+          new DraftProposal.ProposedItem(
+              monday.plusDays(6), SlotType.LUNCH, null, recipeIdea(recipe)));
+    }
     return JSON.writeValueAsString(
         new DraftProposal(hungarian ? "Egy könnyű hét." : "A light week.", items));
   }
@@ -321,17 +367,20 @@ class ScriptedChatModel implements ChatModel {
               SlotType.DINNER,
               null,
               new DraftProposal.Idea(
-                  hungarian ? "Gulyásleves" : "Goulash", ideaReason, List.of(), List.of())));
+                  hungarian ? "Gulyásleves" : "Goulash", ideaReason, List.of(), List.of(), null)));
     }
     return JSON.writeValueAsString(
         new DraftProposal(hungarian ? "Átdolgozott hét." : "A revised week.", items));
   }
 
-  private static String slotAnswer(List<Long> ids, boolean hungarian) {
+  private static String slotAnswer(List<Long> ids, String recipe, boolean hungarian) {
     List<SlotProposal.Pick> picks = new ArrayList<>();
+    String reason = hungarian ? "Jól illik ide." : "A good fit for this slot.";
+    if (recipe != null) {
+      picks.add(new SlotProposal.Pick(null, reason, recipe));
+    }
     for (Long id : ids.subList(0, Math.min(ids.size(), MAX_SLOT_MEALS))) {
-      picks.add(
-          new SlotProposal.Pick(id, hungarian ? "Jól illik ide." : "A good fit for this slot."));
+      picks.add(new SlotProposal.Pick(id, reason, null));
     }
     return JSON.writeValueAsString(new SlotProposal(picks));
   }

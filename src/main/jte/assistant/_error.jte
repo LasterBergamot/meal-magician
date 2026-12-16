@@ -10,9 +10,9 @@
      which sends the same request again. The sentence comes from the bundle by key; nothing the
      model wrote is in an error. --%>
 @if(notice.retry())
-  @template.ui._alert(kind = notice.kind(), title = ctx.t("assistant.error.title"), message = ctx.t(notice.messageKey()), action = @`
+  @template.ui._alert(kind = notice.kind(), title = ctx.t("assistant.error.title"), message = notice.text(ctx), action = @`
     @template.ui._button(variant = "secondary", size = "md", type = "submit", label = ctx.t("assistant.retry"), icon = IconName.WAND, busy = false, disabled = false, attrs = java.util.Map.of())
   `)
 @else
-  @template.ui._alert(kind = notice.kind(), title = ctx.t("assistant.error.title"), message = ctx.t(notice.messageKey()), action = null)
+  @template.ui._alert(kind = notice.kind(), title = ctx.t("assistant.error.title"), message = notice.text(ctx), action = null)
 @endif

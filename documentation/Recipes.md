@@ -35,6 +35,8 @@ decides who may open it. A member without access sees the file's name, but Drive
   meal uses, and **Make a meal** starts a new meal from one of them.
 - **On a meal's page**, "Add recipe" links a file at once. **On the meal form**, the recipe field does the
   same and first suggests files that look like the meal's name.
+- **The [[AI Assistant]]** can suggest recipes that have no meal yet, for a week, a slot or an occasion. It
+  makes the meal, with the file linked, only when you accept or choose the suggestion.
 - A meal can have up to **10** recipe files. On the weekly plan and in an occasion's menu a book icon opens
   the recipe; with several files it opens the meal's page.
 

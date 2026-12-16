@@ -92,7 +92,9 @@ public class ChatService {
     List<Message> messages = prompts.buildChat(locale, LocalDate.now(clock), policy, history, text);
     String answer =
         gateway
-            .complete(householdId, new Prompt(messages, tools.toolOptions(userId, householdId)))
+            .complete(
+                householdId,
+                new Prompt(messages, tools.requestTools(userId, householdId).options()))
             .text()
             .strip();
     if (answer.isEmpty()) {

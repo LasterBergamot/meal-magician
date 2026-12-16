@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,8 +46,11 @@ class DraftPageFactory {
     Map<LocalDate, List<DraftPage.Item>> byDay = new LinkedHashMap<>();
     int library = 0;
     int ideas = 0;
+    List<String> recipes = new ArrayList<>();
     for (DraftItemView item : draft.items()) {
-      if (item.idea()) {
+      if (item.recipeFileId() != null) {
+        recipes.add(item.recipeFileId());
+      } else if (item.idea()) {
         ideas++;
       } else {
         library++;
@@ -64,6 +68,7 @@ class DraftPageFactory {
                   item.ideaIngredients().isEmpty()
                       ? null
                       : String.join(", ", item.ideaIngredients()),
+                  item.recipeHref(),
                   item.id() == justAddedItemId));
     }
     List<DraftPage.Day> days = new ArrayList<>();
@@ -76,6 +81,8 @@ class DraftPageFactory {
         draft.summary(),
         library,
         ideas,
+        recipes.size(),
+        new HashSet<>(recipes).size(),
         days,
         refineText,
         refineHints,

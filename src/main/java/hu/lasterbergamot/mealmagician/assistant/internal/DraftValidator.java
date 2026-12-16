@@ -8,7 +8,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -21,6 +23,12 @@ final class DraftValidator {
 
   /** The most ideas one draft keeps (PLAN.md D32). */
   static final int MAX_IDEAS = 5;
+
+  /**
+   * The most recipe files without a meal one draft keeps, next to the {@link #MAX_IDEAS} ideas
+   * (#229): accepting makes a meal of each, so the library must not fill up with one tap.
+   */
+  static final int MAX_RECIPES = 10;
 
   static final int SUMMARY_MAX = 1000;
   static final int NAME_MAX = 100;
@@ -83,6 +91,7 @@ final class DraftValidator {
    * @param reason the idea's reason, or {@code null}
    * @param tags the idea's tags joined with a line feed, or {@code null}
    * @param ingredients the idea's ingredients joined with a line feed, or {@code null}
+   * @param recipeFileId the recipe file the idea comes from, or {@code null}
    */
   record Item(
       LocalDate date,
@@ -92,22 +101,37 @@ final class DraftValidator {
       String name,
       String reason,
       String tags,
-      String ingredients) {}
+      String ingredients,
+      String recipeFileId) {
+
+    static Item library(DraftProposal.ProposedItem item, int position, long mealId) {
+      return new Item(item.date(), item.slotType(), position, mealId, null, null, null, null, null);
+    }
+  }
 
   /**
-   * Checks a proposal.
+   * Checks a proposal. An idea with a recipe code becomes the library meal that uses the file, or
+   * stays an idea that carries the file when there is none; its name then comes from the file, and
+   * the model's tags and ingredients are dropped, because the model has not read the recipe. A code
+   * that leads nowhere drops the item: without its file it would be a made-up dish.
    *
    * @param proposal what the model answered
    * @param monday the Monday of the week being planned
    * @param activeMealIds the ids of the household's non-archived meals
+   * @param recipes what a recipe code stands for ({@link RecipeCodes#resolve})
    * @return the items that passed, the invalid ids and the cleaned summary
    */
-  static Result check(DraftProposal proposal, LocalDate monday, Set<Long> activeMealIds) {
+  static Result check(
+      DraftProposal proposal,
+      LocalDate monday,
+      Set<Long> activeMealIds,
+      Function<String, Optional<RecipeCodes.Choice>> recipes) {
     LocalDate sunday = monday.plusDays(6);
     Set<Long> invalid = new LinkedHashSet<>();
     List<Item> items = new ArrayList<>();
     Map<String, Integer> next = new HashMap<>();
     int ideas = 0;
+    int files = 0;
     List<DraftProposal.ProposedItem> proposed =
         proposal.items() == null ? List.of() : proposal.items();
     for (DraftProposal.ProposedItem item : proposed) {
@@ -125,9 +149,29 @@ final class DraftValidator {
           continue;
         }
         int position = next.merge(key, 1, Integer::sum) - 1;
+        items.add(Item.library(item, position, item.mealId()));
+      } else if (item.idea() != null && !clean(item.idea().recipe(), 1).isEmpty()) {
+        RecipeCodes.Choice choice = recipes.apply(item.idea().recipe()).orElse(null);
+        if (choice == null || (choice.file() != null && files >= MAX_RECIPES)) {
+          continue;
+        }
+        int position = next.merge(key, 1, Integer::sum) - 1;
+        if (choice.mealId() != null) {
+          items.add(Item.library(item, position, choice.mealId()));
+          continue;
+        }
+        files++;
         items.add(
             new Item(
-                item.date(), item.slotType(), position, item.mealId(), null, null, null, null));
+                item.date(),
+                item.slotType(),
+                position,
+                null,
+                clean(choice.file().suggestedMealName(), NAME_MAX),
+                textOrNull(item.idea().reason()),
+                null,
+                null,
+                choice.file().fileId()));
       } else if (item.idea() != null) {
         String name = clean(item.idea().name(), NAME_MAX);
         if (name.isEmpty() || ideas >= MAX_IDEAS) {
@@ -135,7 +179,6 @@ final class DraftValidator {
         }
         ideas++;
         int position = next.merge(key, 1, Integer::sum) - 1;
-        String reason = clean(item.idea().reason(), REASON_MAX);
         items.add(
             new Item(
                 item.date(),
@@ -143,17 +186,24 @@ final class DraftValidator {
                 position,
                 null,
                 name,
-                reason.isEmpty() ? null : reason,
+                textOrNull(item.idea().reason()),
                 names(item.idea().tags(), TAG_MAX, TAGS_PER_IDEA, TAGS_MAX),
                 names(
                     item.idea().ingredients(),
                     INGREDIENT_MAX,
                     INGREDIENTS_PER_MEAL,
-                    INGREDIENTS_MAX)));
+                    INGREDIENTS_MAX),
+                null));
       }
     }
     String summary = clean(proposal.summary(), SUMMARY_MAX);
     return new Result(summary.isEmpty() ? null : summary, List.copyOf(items), List.copyOf(invalid));
+  }
+
+  /** A reason as it is stored and shown: cleaned, cut to its column, {@code null} when empty. */
+  static String textOrNull(String reason) {
+    String cleaned = clean(reason, REASON_MAX);
+    return cleaned.isEmpty() ? null : cleaned;
   }
 
   /**

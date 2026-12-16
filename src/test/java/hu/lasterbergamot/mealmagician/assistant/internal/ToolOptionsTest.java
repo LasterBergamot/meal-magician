@@ -134,7 +134,7 @@ class ToolOptionsTest {
   }
 
   private List<String> toolNames(DraftGenerator tools) {
-    return tools.toolOptions(anna, home).getToolCallbacks().stream()
+    return tools.requestTools(anna, home).options().getToolCallbacks().stream()
         .map(callback -> callback.getToolDefinition().name())
         .toList();
   }
@@ -188,7 +188,7 @@ class ToolOptionsTest {
             .id();
     model.thenReply("{\"mealIds\":[],\"ideas\":[]}");
     var suggester =
-        new MenuSuggester(gateway, new PromptBuilder(), meals, occasions, generator, clock);
+        new MenuSuggester(gateway, new PromptBuilder(), meals, occasions, generator, null, clock);
 
     suggester.suggest(anna, home, Locale.ENGLISH, occasion);
 

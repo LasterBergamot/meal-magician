@@ -33,7 +33,9 @@ paths:
 - `assistant_draft` and `assistant_draft_item` (V15, common, #159) hold the assistant's short-lived
   drafts (purged after 7 days when a new one is stored). The item carries `household_id` with
   composite foreign keys to its draft and, when `meal_id` is set, to `meal`; a check requires
-  exactly one of `meal_id` and `idea_name`. A draft changes status only through the conditional
+  exactly one of `meal_id` and `idea_name`. `idea_recipe_file_id` (V17, #229) is the Drive file an idea
+  comes from, set only with `idea_name`; the code keeps that rule, not a check, so that the previous
+  release can still turn such an idea into a meal (D13). A draft changes status only through the conditional
   update `DraftRepository.claim`.
 - `meal_recipe` and `recipe_folder` (V16, common, #198, Phase 8) hold the Google Drive recipe files.
   `meal_recipe` has primary key `(meal_id, file_id)`, a copy of the file's `name` and `mime_type`, a

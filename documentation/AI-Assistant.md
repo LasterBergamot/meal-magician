@@ -15,16 +15,22 @@ a person presses a button.
 | Where | What you get |
 |---|---|
 | Plan page, "Suggest my week" | A draft for the week, as a list of meals per day and slot. You can remove items, ask for changes ("less meat", "Thursday is busy"), then **Accept** (fill the empty slots, or replace the week after a confirm) or **Discard**. |
-| Plan page, meal picker, "Ask the wizard for ideas" | Up to three library meals for that one slot. Planning one is the normal "add to slot". |
+| Plan page, meal picker, "Ask the wizard for ideas" | Up to three library meals or recipes for that one slot. Choosing one plans it. |
 | Wizard tab (`/assistant`) | A chat about food, ingredients, the season in Hungary, menus and your own history. It politely declines anything else. The conversation lives in your browser session only. |
-| An occasion's page, "Menüjavaslat" | Up to six library meals and three new ideas for the occasion's menu, based on earlier occasions of the same kind. |
+| An occasion's page, "Menüjavaslat" | Up to six library meals, six recipes and three new ideas for the occasion's menu, based on earlier occasions of the same kind. |
 
-Two words you will meet:
+Three words you will meet:
 
 - A **draft** is the saved proposal for a week. It is not in the plan yet. Drafts are deleted after 7
   days.
 - An **idea** is a dish that is not in your meal library yet. It appears as a dashed card (at most 5 per
   draft). "Add to meals" puts it in the library; an accepted draft never plans an idea by itself.
+- A **recipe** suggestion is a file from your [[Recipes]] folder that has no meal yet. It has a "Recipe"
+  badge and a link to the file. A plan can only hold meals, so a meal is made from it **when you say yes**:
+  when you accept the draft (the line above the button says how many new meals that makes, at most 10), add
+  it to your meals, or choose it for a slot or a menu. The new meal has the file's name and link. Its tags
+  and ingredients stay empty, because the assistant has not read the recipe. If the file has a meal already,
+  that meal is used; an archived meal is never brought back by itself.
 
 The assistant answers in the member's language (Hungarian or English). It prefers meals from your own
 library, looks at what you ate in recent weeks, and uses the date and "Hungary, Central Europe" to judge

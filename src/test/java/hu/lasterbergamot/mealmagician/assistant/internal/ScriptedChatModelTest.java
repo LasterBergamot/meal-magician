@@ -133,7 +133,7 @@ class ScriptedChatModelTest {
 
   @Test
   void aSlotRequestGetsUpToThreeMealsWithAReason() {
-    String slot = "Today is 2026-11-04. Suggest up to 3 library meals for DINNER on 2026-11-05.";
+    String slot = "Today is 2026-11-04. Suggest up to 3 meals for DINNER on 2026-11-05.";
 
     String english =
         answer(prompt("English", search("[{\"id\":1},{\"id\":2},{\"id\":3},{\"id\":4}]"), slot));

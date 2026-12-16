@@ -141,13 +141,27 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     `InvalidRequestException` and no model call), then `DraftGenerator` sends the prompt through
     `ModelGateway` (cap and timeout apply; the call runs outside any database transaction) with
     the tools attached. The answer is JSON in the text (`DraftProposal`: a summary and items that are
-    either `{date, slotType, mealId}` or `{date, slotType, idea{name, reason, tags, ingredients}}`);
+    either `{date, slotType, mealId}` or `{date, slotType, idea{name, reason, tags, ingredients,
+    recipe}}`);
     tool calling and JSON output work together on the chosen model, and the schema comes from Spring
     AI's `BeanOutputConverter`. `DraftValidator` then checks every item: a `mealId` that is not an
     active meal of the household, a date outside the week and an idea without a name are dropped,
     ideas are capped at 5, texts are trimmed to their column sizes. If ids were invalid or the answer
     was not usable JSON the model is told what was wrong and asked **once** more; a second failure
     throws `DraftGenerationException` and nothing is stored. Invented ids never reach storage.
+  - **Recipe files without a meal (#229).** `searchRecipes` gives each such file a code (`RecipeCodes`: the
+    first ten hex digits of the SHA-256 of the file id, so the same file has the same code in a later
+    follow-up, where the model sees its old answers again). The model may propose a dish with that code in
+    `recipe`. Only a code handed out in this request (or by the draft being refined) resolves; any other is
+    dropped. A file that has got a meal becomes that library meal, one whose meal is archived is dropped,
+    and otherwise the idea keeps the file in `assistant_draft_item.idea_recipe_file_id` (V17) under the
+    file's own name, without the model's tags and ingredients. A draft keeps at most 10, next to the 5
+    ideas; a slot suggestion has 3 picks in all, an occasion menu up to 6 recipes.
+  - **Making the meal.** `RecipeMeals` looks the file up in the household's folder **before** the
+    transaction (Drive may be slow) and creates the meal (name, file, nothing guessed) inside it, or takes
+    the meal that uses the file by now. `addIdeaToLibrary`, `accept`, `planRecipe` and `addMenuRecipe` use
+    it. `RecipeSuggestionException` (`UNAVAILABLE`, `GONE`, `ARCHIVED`) means nothing was written: an accept
+    with one unusable recipe makes none of the meals and leaves the draft open.
   - **Stored drafts.** `assistant_draft` and `assistant_draft_item` (V15, common): a draft has its
     household, the week's Monday, a status (OPEN or ACCEPTED), the member's request (up to 1 200
     characters), the conversation as JSON and the summary. An item is a library meal **or** an idea
@@ -162,7 +176,8 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     CopyMode)` closes the draft with one conditional update (OPEN to ACCEPTED, so a second accept is
     a `DraftClosedException`, 409) and writes the library items through `PlanningService.applyDraft`
     in the same transaction, so a refused write (a week that changed, a meal archived since) leaves
-    the draft open. Ideas that are not in the library are dropped and counted in `AcceptResult`;
+    the draft open. Recipe files still in the draft become meals in that transaction too (#229). Other ideas
+    that are not in the library are dropped and counted in `AcceptResult`;
     they never reach the plan by themselves.
   - **`PlanningService.applyDraft` and `RatingService.recent`.** `applyDraft(userId, householdId,
     weekMonday, List<DraftSlot>, CopyMode)` is the assistant's only door to the plan: it refuses an
@@ -186,7 +201,8 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   - **Occasion menus (#161).** `AssistantService.suggestMenu(userId, householdId, locale, occasionId)`
     (`MenuSuggester`) reads the occasion and the menus of up to five earlier occasions of its type
     (within five years), asks the model once (no retry: a bad answer is `DraftGenerationException`),
-    keeps the live library meal ids (at most six) and up to three ideas. It never writes a menu.
+    keeps the live library meal ids (at most six), up to three ideas and up to six recipes without a
+    meal. It never writes a menu by itself.
     `addMenuIdea` creates the library meal for an idea. The loader and the routes are
     `AssistantOccasionController` (the name differs from the planner's `OccasionMenuController`, so the
     two beans do not clash) and `ChatController` for `/assistant`, `/assistant/chat` and its reset.
@@ -586,7 +602,8 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     `V10__rating.sql` (`rating`, see the ratings bullet above), `V11__share_link.sql`
     (`share_link`, see the share links bullet above) and `V12__ingredient.sql` (`ingredient`,
     `meal_ingredient` and the starter list `ingredient_seed`, see the meal library above) and
-    `V16__recipes.sql` (`meal_recipe` and `recipe_folder`, see the recipe files bullet above).
+    `V16__recipes.sql` (`meal_recipe` and `recipe_folder`, see the recipe files bullet above) and
+    `V17__draft_recipe.sql` (the recipe file of a draft idea, #229).
   - **Profiles:** `dev` points at in-memory H2 in PostgreSQL mode; `postgres` points at the
     compose Postgres (override with `SPRING_DATASOURCE_URL`/`_USERNAME`/`_PASSWORD`) and adds the
     `postgresql/` folder. Use them together as `dev,postgres`. With no profile there is no

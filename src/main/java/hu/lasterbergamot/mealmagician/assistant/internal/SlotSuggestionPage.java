@@ -9,7 +9,7 @@ import java.util.List;
  * @param date the slot's day as {@code YYYY-MM-DD}, posted back by the ask row
  * @param slot the slot type's name, for example {@code DINNER}
  * @param answered {@code true} once the wizard has answered (with {@code rows}, possibly none)
- * @param rows the suggested library meals, best first
+ * @param rows the suggested library meals and recipes, best first
  * @param notice an alert to show above the ask row, or {@code null}
  */
 public record SlotSuggestionPage(
@@ -18,11 +18,14 @@ public record SlotSuggestionPage(
   /**
    * One suggested meal.
    *
-   * @param mealId the library meal, which the existing "add to slot" form plans
+   * @param mealId the library meal, which the existing "add to slot" form plans; {@code null} for a
+   *     recipe without a meal
    * @param name the meal's name
    * @param reason the model's reason, or {@code null}; escaped by the template
+   * @param recipeFileId the recipe file whose meal is made when the member chooses the row, or
+   *     {@code null}
    */
-  public record Row(long mealId, String name, String reason) {}
+  public record Row(Long mealId, String name, String reason, String recipeFileId) {}
 
   /**
    * The row that asks the wizard, before anything was asked.

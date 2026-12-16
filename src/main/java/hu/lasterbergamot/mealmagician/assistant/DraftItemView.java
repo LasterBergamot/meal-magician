@@ -1,5 +1,6 @@
 package hu.lasterbergamot.mealmagician.assistant;
 
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.planning.SlotType;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,6 +20,8 @@ import java.util.List;
  * @param ideaReason why the model suggests it; {@code null} for a library item or when none given
  * @param ideaTags the idea's tag names; empty for a library item
  * @param ideaIngredients the idea's ingredient names; empty for a library item
+ * @param recipeFileId the recipe file the idea comes from, so that its meal is made when the draft
+ *     is accepted (#229); {@code null} for a library item and for an idea the model made up
  */
 public record DraftItemView(
     long id,
@@ -30,7 +33,8 @@ public record DraftItemView(
     String ideaName,
     String ideaReason,
     List<String> ideaTags,
-    List<String> ideaIngredients) {
+    List<String> ideaIngredients,
+    String recipeFileId) {
 
   /**
    * Whether this item is an idea that still has to be added to the library before it can be
@@ -40,5 +44,14 @@ public record DraftItemView(
    */
   public boolean idea() {
     return mealId == null;
+  }
+
+  /**
+   * Where the recipe of this idea opens.
+   *
+   * @return the link to the file in Google Drive, or {@code null} when there is no recipe file
+   */
+  public String recipeHref() {
+    return recipeFileId == null ? null : RecipeFile.LINK_BASE + recipeFileId;
   }
 }

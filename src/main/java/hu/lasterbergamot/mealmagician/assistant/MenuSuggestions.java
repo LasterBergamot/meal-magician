@@ -1,5 +1,6 @@
 package hu.lasterbergamot.mealmagician.assistant;
 
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import java.util.List;
 
 /**
@@ -9,8 +10,10 @@ import java.util.List;
  *
  * @param meals up to six library meals, best first; each id is a live meal of the household
  * @param ideas up to three meals that are not in the library yet, best first
+ * @param recipes up to six recipe files that have no meal yet, best first (#229)
  */
-public record MenuSuggestions(List<MenuMeal> meals, List<MenuIdea> ideas) {
+public record MenuSuggestions(
+    List<MenuMeal> meals, List<MenuIdea> ideas, List<MenuRecipe> recipes) {
 
   /**
    * A library meal the menu could take.
@@ -30,4 +33,24 @@ public record MenuSuggestions(List<MenuMeal> meals, List<MenuIdea> ideas) {
    * @param ingredients the cleaned ingredient names; possibly empty
    */
   public record MenuIdea(String name, String reason, List<String> tags, List<String> ingredients) {}
+
+  /**
+   * A recipe file the menu could take. Choosing it makes a library meal with the file linked and
+   * puts that meal on the menu.
+   *
+   * @param fileId the recipe file, from the household's own folder
+   * @param name the name its meal would get
+   * @param reason one sentence on why it suits the occasion, or an empty text
+   */
+  public record MenuRecipe(String fileId, String name, String reason) {
+
+    /**
+     * Where the recipe opens.
+     *
+     * @return the link to the file in Google Drive
+     */
+    public String href() {
+      return RecipeFile.LINK_BASE + fileId;
+    }
+  }
 }

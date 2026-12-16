@@ -57,6 +57,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Drafts end to end on the dev profile's H2 with a scripted fake model (no Google, no network): the
@@ -84,6 +85,8 @@ class DraftServiceTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private Clock clock;
   @Autowired private RecipeService recipes;
+  @Autowired private RecipeMeals recipeMeals;
+  @Autowired private TransactionTemplate transaction;
   @Autowired private ApplicationEvents events;
 
   private final FakeChatModel model = new FakeChatModel();
@@ -133,7 +136,9 @@ class DraftServiceTest {
             recipes,
             clock,
             "test-model");
-    service = new DraftService(store, drafts, items, generator, meals, planning, households);
+    service =
+        new DraftService(
+            store, drafts, items, generator, meals, planning, households, recipeMeals, transaction);
 
     anna = HouseholdTestSupport.insertUser(jdbc, "ds-anna");
     zsuzsa = HouseholdTestSupport.insertUser(jdbc, "Zsuzsa");
