@@ -5,12 +5,18 @@ is backed up, what you (the owner) set up once, and, most important, how to get 
 the day something goes wrong. It is written to be followed under stress by someone who has not
 looked at it for months: read "Restore recipes" first if that day is today.
 
+> **Not running yet (December 2026).** The restore tool and the setup script exist, but the nightly
+> workflow is still an open pull request (PR #166) and the one-time setup below has not been done; the
+> owner postponed both. Until then there are **no backup files**, releases do not wait for one, and only
+> Neon's own restore window of about 6 hours protects the data. The rest of this page describes how it
+> works once it is switched on.
+
 ## Why there is a backup at all
 
 Neon's Free plan can rewind the database only about 6 hours. That saves you from a mistake you
 notice the same afternoon and from nothing else: not from a bad migration noticed next week, not
-from a deleted Neon project, not from a hacked account. So every night a GitHub Actions workflow
-(`db-backup.yml`) copies the database to a private Google Cloud Storage bucket. The copy costs
+from a deleted Neon project, not from a hacked account. So, once set up, a GitHub Actions workflow
+(`db-backup.yml`) copies the database every night to a private Google Cloud Storage bucket. The copy costs
 under a cent a month.
 
 Two design choices shape everything below:
@@ -105,8 +111,8 @@ approve; the passwords are yours alone. Your steps are: create the Neon read-onl
 secret, run the setup script, set the `BACKUP_BUCKET` variable, check that the writer is
 create-only, and run the first backup.
 
-**Do them in this order.** The nightly workflow (`db-backup.yml`) is also called by `release.yml`
-before every deploy, so a release waits for a backup. Merge the workflow into `main` only after
+**Do them in this order.** With PR #166 the nightly workflow (`db-backup.yml`) is also called by
+`release.yml` before every deploy, so a release then waits for a backup. Merge the workflow into `main` only after
 steps 1 to 5, otherwise every release stops at a backup job that cannot succeed yet. Do the steps in
 your own terminal: the script asks `y/N` before every Google Cloud change, and the database password
 must never reach a chat or a file.

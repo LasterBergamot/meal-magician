@@ -15,7 +15,7 @@ What exists in `main` today:
 - **Workflow conventions:** `main`-only branching, merge commits, `#N - subject` commits
   (`.claude/context/workflow.md`).
 
-- **Build (#9):** Gradle 9.8.2 (Kotlin DSL, committed wrapper) with versions in
+- **Build (#9):** Gradle 9.9.4 (Kotlin DSL, committed wrapper) with versions in
   `gradle/libs.versions.toml`. The Java toolchain (Temurin 25, via the foojay resolver) is
   downloaded automatically, so only *some* JDK is needed to start Gradle. `./gradlew build` runs:
   - **Spotless** (google-java-format for Java, ktlint for `*.gradle.kts`); `./gradlew spotlessApply` fixes formatting.
@@ -24,7 +24,7 @@ What exists in `main` today:
   - **Tests** (JUnit 5, AssertJ) and a **JaCoCo gate** requiring 100 % line and branch coverage.
     Excluded, with reasons in `build.gradle.kts`: the class holding `main()` and the generated
     JTE classes. Lombok-generated code is skipped through `lombok.config`.
-- **Lombok** is configured (`lombok.config`) but not used yet.
+- **Lombok** (`lombok.config`) generates the getters and constructors of JPA entities.
 - **Taskfile (#10):** `Taskfile.yml` is the one command surface for people, agents and CI
   (`task --list`). Working today: `install`, `doctor`, `lint`, `format`, `serve`, `test`,
   `test:fast`, `up`, `down`, `serve:pg`, `migrate-check`, `build`, `test-e2e` (#15), `smoke` (#58, `task smoke -- <url>`) and `db:restore` (#154,
@@ -104,7 +104,7 @@ What exists in `main` today:
     even if they fail. Not covered: the `prod` profile and HTTPS (the stack runs plain HTTP on
     localhost) and real Google.
 
-- **CI (#16):** three workflows in `.github/workflows/`. Every job calls the same `task` targets
+- **CI (#16):** five workflows in `.github/workflows/` (`ci`, `docs-check`, `wiki-sync`, `release`, `image-check`). Every job calls the same `task` targets
   a developer runs, so a green PR means "passes on a clean machine".
   - `ci.yml` has the checks **Lint & test** (`task lint`, `task test`, the 100 % gate),
     **Migrations (Postgres)** (`task migrate-check`) and **E2E** (builds the image, `task test-e2e:run`,

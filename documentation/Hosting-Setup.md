@@ -283,7 +283,8 @@ merge changed only documentation or CI configuration. The version is the next pa
 latest `vX.Y.Z` tag; put the label `release:minor` or `release:major` on the PR to raise the
 other parts. To release by hand (or redeploy) use **Actions → Release → Run workflow** with a
 version, for example `0.2.0`, or a `bump`, or `gh workflow run release.yml -f version=0.2.0`.
-A failed run leaves no tag and the previous revision keeps serving; fix and re-run, or roll back
+A failed run leaves no tag. If it failed before the deploy step, the previous revision keeps serving;
+if the health or smoke check failed, the **new revision already serves**, so fix and re-run, or roll back
 with `gcloud run services update-traffic meal-magician --region europe-west3 --to-revisions=<previous revision>=100`.
 The workflow authenticates with `google-github-actions/auth` (provider
 `projects/$GCP_PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github-repo`,
@@ -367,7 +368,8 @@ GitHub reports the failed run by e-mail too.
   after idle pays the cold start. The image's AOT cache makes the app itself start in about
   1.3-1.6 s on a laptop (2.9 s without the cache); on Cloud Run the first
   start of v0.1.0 took 6.7 s, but that included Flyway creating the schema on Neon for the first
-  time; a typical cold start is not measured yet (D17).
+  time. A typical cold start took 16 s (median of 20 on v1.0.12); the effect of the two changes made
+  since (#210, #211) is not measured yet (D17).
 - Neon: suspends the compute after ~5 idle minutes; the first query wakes it (well under a second).
 - If either never goes idle: look for outbound traffic (Hikari idle connections, telemetry, a
   monitor pinging the app).
@@ -375,10 +377,11 @@ GitHub reports the failed run by e-mail too.
 ## Backups
 
 Neon's Free plan keeps a point-in-time restore window of only about 6 hours, so it covers a
-mistake noticed the same day and nothing more. Real backups run every night: `db-backup.yml`
-dumps the database as a read-only role, test-restores the dump and
+mistake noticed the same day and nothing more. **It is the only protection today:** the real backups
+are planned (#62, #154) but not running, because the owner postponed the setup. Once they run,
+`db-backup.yml` dumps the database every night as a read-only role, test-restores the dump and
 uploads it (a plain `.dump` file; see "Why the backups are not encrypted" on the wiki page below) to the Cloud Storage bucket `meal-magician-backups` (`europe-west3`) through the
-create-only service account `mm-backup-writer`. Before each release one more copy is taken.
+create-only service account `mm-backup-writer`, and takes one more copy before each release.
 
 Everything about them, written for someone who has never seen the setup, is on the wiki page
 [[Backup and Restore]]: what is and is not backed up, where the files are and how long they

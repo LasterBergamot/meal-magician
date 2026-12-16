@@ -168,6 +168,7 @@ passes silently.
 
 ## Scheduled workflows
 
-`db-backup.yml` (Phase 6): scheduled `pg_dump` → `age`-encrypted artifact. Nothing periodic runs
+`image-check.yml` (#215): scans the live image on the 1st of each month. Planned, not on `main` yet:
+`db-backup.yml` (#62, PR #166), a nightly plain `pg_dump` to a private bucket. Nothing periodic runs
 inside the app, so Cloud Run and Neon can scale to zero. GitHub disables scheduled workflows after
 60 days without repo activity; check the Actions tab after a long break.
