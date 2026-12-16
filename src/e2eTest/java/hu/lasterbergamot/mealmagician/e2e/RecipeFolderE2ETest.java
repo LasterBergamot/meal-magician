@@ -134,7 +134,7 @@ class RecipeFolderE2ETest {
       if (control.isVisible()) {
         assertThat(control.boundingBox().height)
             .as("a control of the recipe folder card on %s", device)
-            .isGreaterThanOrEqualTo(44);
+            .isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
       }
     }
     assertThat(

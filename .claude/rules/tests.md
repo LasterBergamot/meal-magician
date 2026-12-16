@@ -23,6 +23,8 @@ paths:
     provider; run at phone (390×844) and desktop (1280×800) viewports. `task test-e2e` runs them
     (Gradle task `e2eTest`, outside `task test` and the coverage gate). The app greets in Hungarian
     whatever the browser's language, so assert the Hungarian text or switch the language first.
+    Check the 44 px touch size against `TouchTargets.MIN_PX`, never a plain `44`: the browser can
+    report 43.99994 for a 44 px control.
     The stack runs with profiles `dev,postgres` (the data is still in Postgres), because the
     component tests drive the `/dev/ui` style guide, which only the `dev` profile serves.
 - Always-present guard tests: `ModularityTests` (Modulith verify + docs),

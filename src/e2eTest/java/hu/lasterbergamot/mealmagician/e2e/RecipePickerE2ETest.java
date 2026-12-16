@@ -102,7 +102,7 @@ class RecipePickerE2ETest {
     assertThat(input.getAttribute("aria-expanded")).isEqualTo("true");
     assertThat(list.boundingBox().x + list.boundingBox().width).isLessThanOrEqualTo(width);
     assertThat(list.locator("[role=option]").first().boundingBox().height)
-        .isGreaterThanOrEqualTo(44);
+        .isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
     shots(page, device, "form-open");
 
     // Text that matches no file cannot be added, with Enter or otherwise, and Enter does not save.
@@ -138,7 +138,7 @@ class RecipePickerE2ETest {
 
     Locator remove = chips.last().locator("button");
     assertThat(remove.getAttribute("aria-label")).isEqualTo("Lecsó eltávolítása");
-    assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(44);
+    assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
     input.press("Escape");
     shots(page, device, "form-chips");
   }
@@ -163,7 +163,7 @@ class RecipePickerE2ETest {
   private static void addFromTheSheet(Page page, String device) throws IOException {
     Locator items = page.locator("#recipes ul[aria-label='Az étel receptfájljai'] > li");
     Locator open = page.locator("#recipes button:has-text('Recept hozzáadása')");
-    assertThat(open.boundingBox().height).isGreaterThanOrEqualTo(44);
+    assertThat(open.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
     open.click();
     page.locator("#recipe-sheet[open]").waitFor();
     Locator list = page.locator("#recipe-sheet-listbox");
@@ -173,7 +173,7 @@ class RecipePickerE2ETest {
     Locator row = list.locator("[role=option][data-value='fakefile-nagyisutije']");
     row.waitFor();
     assertThat(list.locator("[role=option]").count()).isEqualTo(1);
-    assertThat(row.boundingBox().height).isGreaterThanOrEqualTo(44);
+    assertThat(row.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
     shots(page, device, "sheet");
     row.click();
     page.locator("#recipe-sheet[open]").waitFor(detached());
@@ -203,8 +203,8 @@ class RecipePickerE2ETest {
   private static void removeBehindTheConfirm(Page page) {
     Locator items = page.locator("#recipes ul[aria-label='Az étel receptfájljai'] > li");
     Locator remove = page.locator("#recipes button:has-text('Receptfájl eltávolítása: Lecsó')");
-    assertThat(remove.boundingBox().width).isGreaterThanOrEqualTo(44);
-    assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(44);
+    assertThat(remove.boundingBox().width).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
+    assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(TouchTargets.MIN_PX);
     remove.click();
     Locator confirm = page.locator("dialog[role=alertdialog][open]");
     confirm.waitFor();
