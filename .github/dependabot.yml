@@ -1,6 +1,8 @@
 # Dependency updates, weekly, opened against `main` (the only branch). Minor and patch bumps of an
 # ecosystem arrive as ONE grouped PR to keep the review load small; majors stay separate because
 # they are the ones that need a human decision (see .claude/context/pr-checklist.md).
+# Dependabot updates apm.yml and apm.lock.yaml, but not the installed skills in .claude/: run
+# `apm install --force` on that PR's branch, CI stays red until then.
 # Not tracked by Dependabot: the Tailwind CLI pin in scripts/install-tailwind.sh (bump by hand).
 version: 2
 updates:
@@ -25,6 +27,11 @@ updates:
     labels: [dependencies]
   # The Dockerfile pins both Temurin images by digest; Dependabot proposes new digests.
   - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Budapest}
+    labels: [dependencies]
+  # The Claude Code skills and agents from ai-common (tags `workflow-v…`).
+  - package-ecosystem: apm
     directory: /
     schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Budapest}
     labels: [dependencies]

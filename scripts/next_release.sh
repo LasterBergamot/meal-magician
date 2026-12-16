@@ -15,8 +15,8 @@
 #   * the commit is not newer than the last released commit (the tag's parent), so a late run can
 #     never deploy older code over newer code, or
 #   * every file changed since the last released commit is documentation or CI configuration that
-#     the image does not contain: Markdown, documentation/, .claude/ and .github/. Anything else
-#     counts as code and fails open to "release". The comparison starts at the last *released*
+#     the image does not contain: Markdown, documentation/, .claude/, .github/ and the two APM
+#     files (which version of the Claude Code skills is installed). Anything else counts as code and fails open to "release". The comparison starts at the last *released*
 #     commit, not at the previous merge, so a docs-only merge still ships earlier code whose
 #     deploy failed or was skipped.
 # - A manual run without a version always releases the computed version.
@@ -93,7 +93,7 @@ if [[ "$EVENT_NAME" == "workflow_run" ]]; then
   only_docs=true
   while IFS= read -r file; do
     case "$file" in
-      *.md | documentation/* | .claude/* | .github/*) ;;
+      *.md | documentation/* | .claude/* | .github/* | apm.yml | apm.lock.yaml) ;;
       *) only_docs=false; break ;;
     esac
   done < <(git diff --name-only "$released" "$SHA")

@@ -54,6 +54,21 @@ jobs:
             build/reports/tests
             build/reports/jacoco
           if-no-files-found: ignore
+      - name: Install the APM CLI
+        uses: microsoft/apm-action@64544310be26812256300543071bfbaa8bc93aad # v1.12.0
+        with:
+          setup-only: "true"
+      # Both commands are needed: the audit finds a skill edited by hand, the install finds a
+      # Dependabot PR that changed the version but not the installed files (#254).
+      - name: Installed skills match apm.yml and apm.lock.yaml
+        run: |
+          apm audit --ci --no-policy
+          apm install
+          if [ -n "$(git status --porcelain -- .claude)" ]; then
+            git status --short -- .claude
+            echo "::error::The installed skills are out of date. Run 'apm install --force' on this branch and commit the result."
+            exit 1
+          fi
 
   migrations:
     name: Migrations (Postgres)

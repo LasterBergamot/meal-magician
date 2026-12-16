@@ -33,22 +33,31 @@ Which file to update when you change something:
 | labels, milestones, epics, board | `.claude/context/issues.md` |
 | docs pages added/removed | `.claude/context/docs.md` |
 | audit scope | `.claude/context/audit.md` |
-| a generic skill or the `convention-reviewer` agent | the `ai-common` repo, not here |
+| pages, widths or themes a UI review covers | `.claude/context/ui-review.md` |
+| a generic skill or agent | the `ai-common` repo, not here |
 | skills, settings, this layout | this file |
 
 ## Skills (`.claude/skills/`)
 
-All current skills come from the owner's private `ai-common` repo via
-[APM](https://github.com/microsoft/apm), pinned in `apm.yml` (`workflow#v0.1.1`):
+All current skills come from the owner's `ai-common` repo via
+[APM](https://github.com/microsoft/apm), pinned in `apm.yml` (a `workflow-v…` tag):
 `new-issue` (haiku), `create-pr` (sonnet), `triage-dependabot` (sonnet),
-`update-documentation` (sonnet), `repo-audit` (opus), `setup-project` (haiku), and the
-`convention-reviewer` agent. They hold the procedure; this repo's values live in
-`.claude/context/`.
+`update-documentation` (sonnet), `repo-audit` (opus), `close-out` (sonnet) and `setup-project`
+(haiku). Agents: `convention-reviewer` (sonnet, reviews a diff before the PR), `ui-reviewer`
+(sonnet, reviews screenshots) and `issue-planner` (opus, writes execution briefs). They hold the
+procedure; this repo's values live in `.claude/context/`.
+
+- **They call each other.** `repo-audit` is the umbrella audit: it also calls the specialist skills
+  that are installed (technical debt, tests, accessibility, security) and reports what it couldn't
+  cover. `create-pr` runs the reviewers, and offers `close-out` after the merge.
 
 - The deployed copies are **committed**; `apm_modules/` is git-ignored.
 - **Never edit a deployed skill here.** Change it in `ai-common`, tag a release, then here:
-  bump the tag in `apm.yml`, `GITHUB_APM_PAT=$(gh auth token) apm install`, review
-  `git diff .claude/`, run `apm audit`, commit `apm.yml`, `apm.lock.yaml` and the deployed files together.
+  finish Dependabot's PR, or bump the tag in `apm.yml` yourself: `apm install --force`, review
+  `git diff .claude/`, run `apm audit --ci --no-policy`, commit `apm.yml`, `apm.lock.yaml` and the deployed files together.
+- **Dependabot proposes new versions** weekly (#254), but changes only `apm.yml` and
+  `apm.lock.yaml`. CI (`Lint & test`) fails until the installed files are committed too, and also
+  when an installed skill was edited by hand.
 - Project-specific skills (none yet) live only here.
 - `.claude/settings.json` (shared) allows `task` and `go-task` `lint/test/test:fast/format/build/doctor`, asks before git
   state changes, `gh pr create/merge` and `gcloud`, and denies reading `.env*`.

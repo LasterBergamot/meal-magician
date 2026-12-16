@@ -6,6 +6,11 @@ holds what this repo's audit covers, so runs are comparable.
 - **Repo and board:** `LasterBergamot/meal-magician`, project #7.
 - **Marker line:** `_Found in the <Mon YYYY> repository audit._`
 
+## Specialist skills
+
+- **Also call:** nothing project-specific.
+- **Leave out:** nothing. `engineering:tech-debt` was used in December 2026; compare with its scores.
+
 ## Code explorer
 
 Read: `src/main/java/**`, `src/main/jte/**`, `src/main/resources/**` (migrations, messages,

@@ -93,8 +93,8 @@ meal-magician/
 ├── src/test/java/…           # guard tests (ModularityTests, UiGuardTest, EveryEndpointNeedsSignInTests, DocsToolingTests), tenant/ (isolation), shared/web slice tests, persistence/ (H2 + Testcontainers Postgres), unit tests
 ├── src/e2eTest/java/…            # Playwright browser suites (sign-in, shell, meal pages, week view, editing and reuse, ratings, share links, themes), run by `task test-e2e`
 ├── .claude/
-│   ├── agents/               # convention-reviewer (from ai-common)
-│   ├── context/              # workflow, PR checklist, issues, docs map, audit, claude-code
+│   ├── agents/               # convention-reviewer, ui-reviewer, issue-planner (from ai-common)
+│   ├── context/              # workflow, PR checklist, issues, docs map, audit, UI review, claude-code
 │   ├── rules/                # path-scoped conventions (Java modules, persistence, security, UI, tests, container, docs)
 │   ├── skills/               # create-pr, new-issue, … (from ai-common, don't edit here)
 │   └── settings.json

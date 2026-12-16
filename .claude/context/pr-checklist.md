@@ -28,6 +28,10 @@ the procedure; this file holds the project's rules and values.
 - **Lock/catalog:** versions live in `gradle/libs.versions.toml`; never edit generated lock
   files by hand (if dependency locking is enabled: `./gradlew dependencies --write-locks`).
 
+- **APM PRs** (the `ai-common` skills): Dependabot updates only `apm.yml` and `apm.lock.yaml`. Run
+  `apm install --force` on its branch, review `git diff .claude/` and commit the result; `Lint &
+  test` fails until then. Add any new context value the skills need in the same PR.
+
 ## Gates, in order
 
 1. `task lint` (Spotless + Checkstyle Javadoc presence).
@@ -37,6 +41,8 @@ the procedure; this file holds the project's rules and values.
 3. `task test-e2e` if the diff touches `src/main/jte/**`, `src/main/resources/static/**`,
    security config, `Dockerfile` or `compose*.yml`. It needs Docker; tell the user first.
 4. `task migrate-check` if the diff touches `src/main/resources/db/**`.
+5. The `convention-reviewer` agent on the diff, before the PR is opened. Fix the real findings; say
+   in the PR which ones you rejected and why.
 
 ## Docs
 
@@ -48,4 +54,17 @@ the procedure; this file holds the project's rules and values.
 ## Issues
 
 - `Closes #N` only when the issue's **Acceptance** checklist is fully met; `Refs #N` otherwise.
+  Write it as plain text: inside backticks GitHub ignores it, and the issue stays open (#200).
+- After the merge, check that the issue really closed (`gh issue view N --json state`).
 - Tick the matching `PLAN.md` checklist item and add a progress-log row in the same PR.
+
+## After a merge
+
+Read by the `close-out` skill.
+
+- **Plan:** `PLAN.md`: tick the item and name the PR; a changed decision is an amendment in its
+  D-table (`*(Amended YYYY-MM-DD; was …)*`).
+- **Log row:** `PLAN.md` §10, `| YYYY-MM-DD | **What landed** (#issue, PR #n). One or two sentences. | decisions, issues |`.
+- **Then:** a merge that changes the app releases and deploys it by itself (`workflow.md`,
+  "Releases"). Check that the release run ended green and that its smoke test passed.
+- Agents don't close epics.
