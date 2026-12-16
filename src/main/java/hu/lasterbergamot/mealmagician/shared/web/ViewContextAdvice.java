@@ -20,6 +20,7 @@ public class ViewContextAdvice {
   private final ObjectProvider<HouseholdNavSource> householdSource;
   private final ObjectProvider<ShellUserSource> userSource;
   private final ObjectProvider<AssistantSwitchSource> assistantSource;
+  private final ObjectProvider<RecipesSwitchSource> recipesSource;
 
   /**
    * Creates the advice.
@@ -32,18 +33,22 @@ public class ViewContextAdvice {
    *     which case every page is laid out as anonymous
    * @param assistantSource says whether the assistant is on; absent in slices without the assistant
    *     module, in which case the Wizard's navigation is left out
+   * @param recipesSource says whether the recipes module is on; absent in slices without the
+   *     module, in which case it counts as off
    */
   public ViewContextAdvice(
       Messages messages,
       ObjectProvider<CsrfMetaSource> csrfSource,
       ObjectProvider<HouseholdNavSource> householdSource,
       ObjectProvider<ShellUserSource> userSource,
-      ObjectProvider<AssistantSwitchSource> assistantSource) {
+      ObjectProvider<AssistantSwitchSource> assistantSource,
+      ObjectProvider<RecipesSwitchSource> recipesSource) {
     this.messages = messages;
     this.csrfSource = csrfSource;
     this.householdSource = householdSource;
     this.userSource = userSource;
     this.assistantSource = assistantSource;
+    this.recipesSource = recipesSource;
   }
 
   /**
@@ -54,7 +59,8 @@ public class ViewContextAdvice {
    *     {@code household} is {@code null} when there is no household to show, {@code user} is
    *     {@code null} for an anonymous request, {@code admin} is {@code true} for instance admins,
    *     {@code active} is the navigation destination the path belongs to and {@code theme} comes
-   *     from the {@code mm_theme} cookie, {@code assistant} says whether the Wizard is on
+   *     from the {@code mm_theme} cookie, {@code assistant} says whether the Wizard is on and
+   *     {@code recipes} whether the recipes module is on
    */
   @ModelAttribute("ctx")
   public ViewContext viewContext(HttpServletRequest request) {
@@ -62,6 +68,7 @@ public class ViewContextAdvice {
     HouseholdNavSource households = householdSource.getIfAvailable();
     ShellUserSource users = userSource.getIfAvailable();
     AssistantSwitchSource assistants = assistantSource.getIfAvailable();
+    RecipesSwitchSource recipes = recipesSource.getIfAvailable();
     return new ViewContext(
         messages,
         csrf == null ? null : csrf.from(request),
@@ -71,7 +78,8 @@ public class ViewContextAdvice {
         users == null ? null : users.from(request),
         NavDestination.matching(request.getRequestURI()),
         theme(request),
-        assistants != null && assistants.enabled());
+        assistants != null && assistants.enabled(),
+        recipes != null && recipes.enabled());
   }
 
   /** Reads the {@code mm_theme} cookie; any problem with it means {@link Theme#SYSTEM}. */

@@ -80,6 +80,16 @@ What exists in `main` today:
   - **Cold start**, measured on the dev laptop (the app only; Cloud Run's CPU is slower, so
     #18 measures the real number): about 2.9 s without the cache and 1.3 s with it on in-memory H2;
     1.6 s on Postgres including three Flyway migrations.
+    **On Cloud Run** (logs of 20 cold starts of v1.0.12, November and December 2026) it was far
+    slower: 16 s in the median, 13 to 23 s in all. Most of it is CPU time for the JVM and Spring,
+    and about 3 s was waiting for Neon to wake. Two things shorten it:
+    - the JVM uses only its **fast compiler** (`-XX:TieredStopAtLevel=1`, #210). The slower,
+      optimising one pays off in programs that compute for a long time; this one mostly waits for
+      the database;
+    - `DatabaseWakeUp` **wakes the database while Spring is still loading** (#211), by opening and
+      closing one connection on a second thread as the first step of `main`. Before, Neon started
+      to wake only when Spring asked for its first connection.
+    To measure a start, look for `process running for` in the Cloud Run logs.
   - `compose.e2e.yml` starts the image, a pgvector Postgres and a stub OIDC provider
     (`navikt/mock-oauth2-server`) that signs in `e2e@example.test` without a login form. The
     app's `google` registration is pointed at it through `SPRING_SECURITY_OAUTH2_CLIENT_*`
@@ -110,6 +120,12 @@ What exists in `main` today:
     `scripts/install-tailwind.sh`, all three jobs) are cached with `actions/cache`. The Gradle
     cache mount inside the Dockerfile is not exported by the layer cache, so a changed source file
     still re-downloads the dependencies in the image build.
+  - **Ubuntu's security updates** are installed in the runtime stage of the Dockerfile. The base image
+    is pinned by digest and can be weeks behind, so a vulnerability fixed in Ubuntu used to turn the
+    Trivy gate red on every PR until a newer base image came out. CI passes today's date as the
+    build argument `OS_UPDATES_DAY`, which makes BuildKit redo the step once a day instead of
+    reusing old packages from the layer cache. The trade-off: two builds of the same commit on
+    different days can hold different Ubuntu patches.
   - **Docs-only PRs skip the E2E work (#37).** The **E2E** job still starts and reports, so the
     required check is never pending or skipped (branch protection is unchanged). Its first step,
     `scripts/e2e_needed.sh`, compares the PR with its base; when every changed file is Markdown
@@ -132,9 +148,12 @@ What exists in `main` today:
     and Docker/Compose, with minor and patch bumps of Gradle and Actions grouped in one PR each.
   - `release.yml` (#18, #51) is the release: a `plan` job decides whether and as which version
     (`scripts/next_release.sh`), then image in Artifact Registry, new Cloud Run revision, health
-    check, smoke test (`scripts/smoke.sh`, #58: public pages and security headers, no sign-in), tag, GitHub Release. It is the only workflow that can deploy or push a tag. It starts
+    check, smoke test (`scripts/smoke.sh`, #58: public pages and security headers, no sign-in), tag, GitHub Release. It is the only workflow that deploys or pushes a tag. It starts
     by itself when CI succeeds on `main` (not for docs/CI-only merges) and can still be run by hand. Details and the variables it needs:
     [[Hosting Setup]]. **v0.1.0** was released with it on 2026-11-01 and the service
   answers on its `run.app` URL (health 200, `/` redirects to the login page, Flyway applied the migrations on Neon).
+  - `image-check.yml` (#215) scans the live image on the 1st of every month and opens an issue for the
+    owner when security updates are missing (`scripts/image_check.sh` writes it). It never releases.
+    See "Monthly security check" in [[Hosting Setup]].
 
 Not yet confirmed: sign-in on a phone and scale to zero — see [[Roadmap: Everything Else]].

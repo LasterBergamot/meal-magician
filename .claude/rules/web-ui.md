@@ -58,11 +58,21 @@ paths:
   `POST /language` (`lang=hu|en`, CSRF-protected, public; per user in the DB too, #79 and #83), never
   a GET link; the browser's `Accept-Language` is ignored on purpose. Brand names and `HU`/`EN` come from the bundles too.
 - **PWA (D5):** `manifest.webmanifest`, icons (`favicon.svg`, 192/512, maskable; `scripts/generate-icons.py` draws them), `sw.js` that only caches
-  static assets — no offline data, never cache HTML pages with user data. The manifest is served
+  static assets — no offline data, never cache HTML pages with user data. The one page it keeps is
+  `/starting` (next bullet). The manifest is served
   by `ManifestController` (Tomcat does not know `.webmanifest`). `sw.js` must never match `/share/`
   (D28; `PwaAssetsTest` checks). The install hint (#126) is `layout/_install_hint.jte` plus
   `static/js/install-hint.js` (loaded before Alpine); it binds plain properties only and keeps
   one `localStorage` key, `mm_install_dismissed`, in try/catch.
+- **"Starting up" page (#212):** `sw.js` shows its copy of `GET /starting` (`starting/page.jte`,
+  `static/js/starting.js`) when a page load gets no answer within 2 s, or a 5xx/429 **without our
+  `Content-Security-Policy` header** (that is Cloud Run's own error; the app's error pages carry the
+  header and are shown as they are). The page polls `/actuator/health` for at most 90 s, then reloads
+  the wanted address. Keep it free of person, household, CSRF token and cookies. It holds both
+  languages; `sw-register.js` notes the last one in `localStorage` (`mm_last_language`). `NEVER_STARTING`
+  excludes `/share/` and the sign-in round trip. **After changing the page, its script or its texts,
+  raise `CACHE` in `sw.js`**, and list every file it loads in `STARTING_FILES`. A GET must stay free of
+  side effects, because the address can be loaded twice. `StartingPageE2ETest` plays a sleeping server.
 - **Public share page (#129, D28):** `layout/bare.jte` is the frame of `GET /share/{token}`, for a
   visitor with no session. It has no manifest, no `sw-register`, no htmx, no CSRF `<meta>`, no
   language form, no household or person, a fixed light theme and `<meta name="robots">`; it loads
@@ -115,12 +125,19 @@ paths:
   form (WAI-ARIA "Combobox with listbox popup": the input is `role="combobox"` with `aria-expanded`,
   `aria-controls`, `aria-autocomplete="list"`, `aria-activedescendant`; the list is a `role="listbox"`
   of `role="option"` rows). Parameters: `id`, `name`, `label`, `hint`, `placeholder`, `chosenLabel`,
-  `removeLabel` (translated text with `{0}`, pass `ctx.t(key, "{0}")`), `searchUrl`, `selected`,
-  `error`; texts come from the caller. **The chips live in the DOM, not in script state:** each is a
+  `removeLabel` (translated text with `{0}`, pass `ctx.t(key, "{0}")`), `searchUrl`, `selected` (a
+  `List<ComboChip>`: `value` is posted, `label` is shown; `ComboChip.ofAll(texts)` when they are the
+  same), `allowNew`, `include`, `error`; texts come from the caller. **`allowNew = false` (#203)**
+  makes it strict (`data-strict`): only a listed row can be chosen (rows carry `data-value` and
+  `data-label`), typed text that matches no row does nothing and Enter never submits the form while
+  text is typed; values are compared exactly, not folded. `include` is an htmx selector (or `null`)
+  of one more field sent with each search, never the whole form (the recipe picker sends
+  `#meal-name`). A root `data-submit` (a form around the component) makes choosing a row post that
+  form instead of adding a chip: the "Add recipe" sheet of the meal page. **The chips live in the DOM, not in script state:** each is a
   `ui/_combobox_chip` `<li>` with a hidden `<input name=…>` (repeated), so a form post and a 422
   re-render carry them; read them with `request.getParameterValues`, not a `List<String>` parameter
   (Spring splits a single value at commas). The Alpine `combobox` component has named methods only
-  (`open`, `close`, `move`, `choose`, `add`, `removeChip`, `backspace`, `onKeydown`), clones a chip
+  (`open`, `close`, `move`, `choose`, `add`, `pick`, `removeChip`, `backspace`, `onKeydown`), clones a chip
   from the inert `<template x-ref="chip">`, and keeps focus in the input by cancelling `mousedown`
   on the list. The list comes from `searchUrl` as `<li role="option" data-value>` rows
   (`meal/_ingredient_options`). Do not use `<datalist>` (poor on phones). `sw.js` caches `app.js`:
@@ -241,6 +258,23 @@ paths:
   checkbox `#plan-show-all` ("Show all meals") inside the `group/grid` wrapper shows them. CSS only;
   write the variant classes whole and keep a space before `@endif`, or Tailwind misses the class.
   A test or script must open the disclosure or tick the box before it uses a hidden slot's control.
+- **Recipe icon beside a meal's link (#200, D34), `meal/_recipe_link.jte`:** a planned meal and an
+  occasion menu line hold a link to the meal's own page or slot, and the book icon that opens the
+  recipe is a **sibling** of that link, never inside it (nested links are invalid HTML). The
+  row is `flex` with the meal link `flex-1 min-w-0` and the icon `h-11 w-11`, so a long name still
+  wraps. A library card shows only a `Recipe` badge, because the card's stretched link covers it.
+  The "No recipe" chip is `recipe=none` in the URL and a hidden input in `#meal-state`; it is a
+  filter on the found meals (`MealsPageFactory`), not a search field. `PlannedMeal` and `MenuLine`
+  carry the files as their last component, so a test that builds one passes `List.of()`.
+- **Recipe files on the meal form and page (#203):** the form's recipe picker is the strict combobox
+  (above) with `searchUrl = "/recipes/options"`, field `recipes`, only while `ctx.recipes()`. The
+  meal page's card `meal/_recipes.jte` is `<section id="recipes">` (the anchor #200's icon links to,
+  `scroll-mt-20`) and is what htmx swaps (`hx-target="#recipes" hx-swap="outerHTML"`), so the "Add
+  recipe" sheet (`meal/_recipe_sheet.jte`) and the remove confirms live inside it and close with the
+  swap, like the invites. A hidden loader asks `GET /recipes/check?meal=<id>` on `load`; its answer
+  is out-of-band swaps into the empty `recipe-state-<file id>` and `recipes-note` placeholders, so a
+  slow Drive never delays the page, and a file that could not be checked is never flagged. The
+  type icon comes from `RecipeIcons` (a Java block in a template would trip `UiGuardTest`).
 - **Week editing (#98):** the week's many slot controls share two page-level sheets: a `ui/_sheet`
   with an empty `trigger`, opened by a link with `x-data="sheetOpener"`, `data-sheet="<id>"` and
   `hx-get`/`hx-target` (the link also works without JavaScript). A confirm may open from a sheet,

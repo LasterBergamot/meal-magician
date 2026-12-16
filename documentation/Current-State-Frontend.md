@@ -54,6 +54,21 @@ assistant (Phase 7) are built; what is still open is the owner's phone checks (#
   `household/join.jte` is the page an invite link opens: a centred card with the household name and
   a Join button, or a danger alert with the reason the link was refused (the status code is 404,
   403 or 410) and a way back.
+- `recipes/_folder.jte` (#202): the owner-only "Recipe folder" card under the invites card. The
+  households page does not draw it: it holds one `div` that loads `GET /recipes/folder` on `load`
+  (`household` may not import `recipes`, and reading Drive takes a few seconds), and only when
+  `ctx.recipes()` is on and the person owns the current household. Not connected: three numbered
+  steps (share with the app's address as Viewer, copy the link, paste it), the address in a
+  read-only field with a Copy button (the `clipboard` component), and a link field with
+  `novalidate`, so the server judges a long Drive link. A refused link is 422 with the card, the
+  reason under the field (one message per `FolderProblem`; "not shared" says a new share can take
+  a few minutes) and the typed link kept. Connected: the folder's name, the file count, the
+  last-read time, a warning when the list is cut at its limit or Drive could not be reached, a
+  Refresh button and a Disconnect button behind a `ui/_confirm`. Every action answers with the
+  whole `#recipe-folder` section. A plain member gets 204 on the GET (no card) and 403 on each POST;
+  refresh is owner-only here, although the service lets any member refresh. The card shows the
+  app account's address to the owner only, and says that the account can read every file and
+  that all members see the file names.
 - `household/members.jte` and `household/_members.jte` (#43, R5b): the page at
   `/households/members` (linked from the current household's row on `/households`). Everyone sees
   the members as rows with an avatar (the initials come from `MemberRow.initials()`, which reuses
@@ -86,7 +101,8 @@ does a meal of another household. Every member may use the library, so no route 
 behaviour is in [[Current State: Backend]].
 
 - **Routes:** `GET /meals` is the list, with `q` (part of a name), `tag`, `archived=true` and
-  `sort` (`recent`, the default, or `name`). `GET /meals/{id}` is one meal. `GET /meals/new` and
+  `sort` (`recent`, the default, or `name`), and `recipe=none` (only meals without a recipe file;
+  the "No recipe" chip). `GET /meals/{id}` is one meal. `GET /meals/new` and
   `POST /meals` create a meal; `GET /meals/{id}/edit` and `POST /meals/{id}` edit it.
   `POST /meals/quick` is the quick add (name only). `POST /meals/{id}/archive` and
   `POST /meals/{id}/restore` take a meal out of the list and put it back.
@@ -117,7 +133,44 @@ behaviour is in [[Current State: Backend]].
   info alert with a Restore button.
 - **Recipe links** are shown on the meal's page only. They open in a new tab with
   `rel="noopener noreferrer"`, so the other site cannot reach back into this tab. The list card
-  shows no recipe link, because a link inside the card's stretched link is not allowed.
+  shows no recipe link, because a link inside the card's stretched link is not allowed; it shows a
+  neutral "Recipe" badge with the book icon instead (#200).
+- **Recipe icon (#200):** a planned meal (week, `plan/_meal_item.jte`) and an occasion menu line
+  (`occasion/_menu.jte`) show a 44 px book icon beside the meal's own link (`meal/_recipe_link.jte`),
+  never inside it. One file opens `RecipeFile.href()` in a new tab (`rel="noopener noreferrer"`);
+  several open `/meals/{id}#recipes`; none draws nothing. The accessible name carries the meal's
+  name (`meal.recipes.open` / `meal.recipes.openSeveral`). The printed week and the public share
+  page draw no icon and no link (D28). `PlannedMeal` and `MenuLine` carry the files as their last
+  component.
+- **Recipe files on the form and the meal page (#203):** while the recipes feature is on
+  (`ctx.recipes()`), the form has a recipe picker right under the name (`ui/_combobox` with
+  `allowNew = false` and `include = "#meal-name"`, field `recipes`). Opening it suggests the files
+  that look like the meal's name; chips show the file's name and carry its Drive id; text that matches
+  no file cannot be added, with Enter or otherwise (Enter never saves the form while text is typed).
+  The controller resolves the posted ids with `RecipeResolver` before the save: a file the meal already
+  links is not asked from Drive, so saving works while Drive is down; an id outside the household's
+  folder is a 422 (`meal.error.recipes.*`) and the re-render keeps the known chips with their names
+  and draws the others as "Unknown file"; a form opened before the meal page changed its files is a
+  409 with the chips kept. With the feature off the form has no such field and saving leaves the
+  meal's files alone. `GET /meals/new?recipe=<id>` opens the form with that file linked and the
+  name filled in from the file (`RecipeFile.suggestedMealName()`); an unknown id, or a Drive that
+  does not answer, opens the empty form.
+  The meal page has a "Recipes" card (`meal/_recipes.jte`, `id="recipes"`, the target of the book
+  icon's `/meals/{id}#recipes`, `scroll-mt-20` below the phone's top bar): each file has a type icon
+  (`RecipeIcons`), its name as a link that opens `RecipeFile.href()` in a new tab, a place for a
+  badge and a remove button behind a `ui/_confirm`. "Add recipe" (`meal/_recipe_sheet.jte`) opens a
+  sheet whose search is the same combobox in submit mode: choosing a row posts the file id to
+  `POST /meals/{id}/recipes` at once; `POST /meals/{id}/recipes/{fileId}/remove` unlinks one (a file
+  someone else already removed is a quiet 200). Both answer with the card, which replaces the
+  section (and so closes the sheet and the confirms): 422 for a file outside the folder, Drive down or
+  more than 10 files, 409 when another change raced. After the page has loaded, a hidden loader asks
+  `GET /recipes/check?meal=<id>` (`RecipeCheckController`, `recipes/_check.jte`): it answers with
+  out-of-band swaps only, a "Not in the folder" badge on each file that is really gone and, when some
+  file could not be checked (Drive down, no folder, an untrustworthy list), one quiet note; such a
+  file is never flagged. With the feature off the card is a read-only list (and absent for a meal
+  with no files): no add or remove button, no check, and both routes are a 404. Tests:
+  `MealRecipesPagesTest`, `MealRecipesOffTest`, `MealPageModelsTest` and the browser test
+  `RecipePickerE2ETest` (form, sheet, remove, missing file, new meal from a file).
 - **Ingredients (#156):** the form has an ingredient picker (`ui/_combobox`, below) under the tags.
   `GET /meals/ingredients?q=` (`IngredientOptionsController`, a member-only route registered in
   `TenantEndpoints`) answers with the rows of the list only (`meal/_ingredient_options.jte`): the
@@ -196,8 +249,8 @@ is in [[Current State: Backend]].
   (`historyCacheSize: 0`), so without it a Back after an htmx swap that pushed the URL refetched
   the page with `HX-Request` and swapped only a fragment into `<body>`. Now a history miss reloads
   the whole page. This also fixes Back on `/meals`, which had the same fault.
-- **Content:** a slot with meals shows each meal's name, an "Archived" badge for an archived meal
-  (the plan keeps it) and the slot's note; every slot that is drawn, empty or not, ends with an add control. The names come from one `MealService.search` of the whole library (archived included), not one
+- **Content:** a slot with meals shows each meal's name, a book icon when it has recipe files
+  (#200), an "Archived" badge for an archived meal (the plan keeps it) and the slot's note; every slot that is drawn, empty or not, ends with an add control. The names come from one `MealService.search` of the whole library (archived included), not one
   lookup per slot.
 - **Templates:** `week.jte` (the page) and `_week.jte` (the swap region), `_week_stepper.jte`,
   `_strip.jte`, `_day.jte` and `_slot_row.jte` (the phone), `_grid.jte` and `_cell.jte` (the
@@ -368,7 +421,7 @@ the household, so another household's occasion, menu item or template is a 404 o
   the banner goes into `#occasion-conflict` (`HX-Retarget`), and `app.js` closes the open dialog
   after that swap. Without htmx the detail page is drawn again with the banner.
 - **Menu (#113):** `OccasionMenuController` holds the menu routes. Each meal is linked and has an
-  Archived badge when archived. "Add a meal" (`#occasion-add-meal`) opens the page-level
+  Archived badge when archived, and a book icon after its name when it has recipe files (#200). "Add a meal" (`#occasion-add-meal`) opens the page-level
   `occasion-pick-sheet`, a `ui/_sheet` at the end of `detail.jte`, outside every section, through
   the Alpine `sheetOpener` (the link also works without JavaScript, as the page `occasion/pick`).
   The sheet is a copy of the plan's: library meals with recently planned ones first, a search that
@@ -507,7 +560,8 @@ Every signed-in page is drawn inside the shell (`layout/_shell.jte`; `base.jte` 
   the page, and a bottom tab bar (`layout/_tabbar.jte`, 64 px plus the safe-area inset). The
   avatar opens a small menu: the person's name, the language choice, the theme choice, the admin
   link for instance admins, and sign-out. The tab bar hides while a text field has focus, which on a phone means the
-  on-screen keyboard is up.
+  on-screen keyboard is up. While something is
+  pressed it stays hidden, so that it cannot come back over a button and take the tap (#203).
 - **Desktop (768 px and up):** a sidebar (`layout/_sidebar.jte`, 248 px): the brand, the household
   switcher as a full-width row, a "Planner" section with the destinations (the current one is a
   violet row), and at the bottom the admin link (admins), the language choice, the theme choice, the collapse
@@ -702,7 +756,18 @@ use it: it has no chips (see "Suggesting text field" below).
 - **Parameters:** `id` (the input's id; the list is `<id>-listbox`), `name` (the form field of the
   chips), `label`, `hint`, `placeholder`, `chosenLabel` (names the chip list), `removeLabel` (a text
   with `{0}` for the chip, for example `ctx.t("meal.form.ingredients.remove", "{0}")`), `searchUrl`,
-  `selected` (the chips to draw) and `error`. The component carries no text of its own.
+  `selected` (the chips to draw, `ComboChip(value, label)`: the value is what the form posts, the
+  label what the chip shows; an ingredient has the same text for both, a recipe file its Drive id and
+  its name), `allowNew`, `include` and `error`. The component carries no text of its own.
+- **`allowNew` and `include` (#203):** `allowNew = true` (the ingredients) lets Enter and the "Add"
+  row create a chip from typed text. `allowNew = false` makes the field strict (`data-strict="true"`
+  on the root): only a listed row can be chosen, typed text that matches no row does nothing, and a
+  row carries `data-value` (posted) beside `data-label` (shown). Chip values are compared exactly
+  when strict (a file id is case-sensitive) and ignoring case and accents otherwise. `include` is an
+  htmx selector (or `null`) of one more field sent with each search; the recipe picker sends the
+  meal's name, never the whole form. A second mode, `data-submit` on a form that wraps the
+  component, makes choosing a row post that form (the file id in its hidden `file` input) instead of
+  adding a chip; the "Add recipe" sheet uses it with an always-visible list.
 - **ARIA:** the input is `role="combobox"` with `aria-expanded`, `aria-controls` (the list's id),
   `aria-autocomplete="list"` and `aria-activedescendant`; the list is a `role="listbox"` of
   `role="option"` rows, and the highlighted row has `aria-selected="true"`. Focus never leaves the
@@ -713,7 +778,7 @@ use it: it has no chips (see "Suggesting text field" below).
 - **Why the chips are hidden inputs:** each chip is a list item holding a hidden `<input
   name="…" value="…">`. The form post and the 422 re-render therefore carry the chips with no script
   state to rebuild. The Alpine `combobox` component (`app.js`, named methods only: `open`, `close`,
-  `move`, `choose`, `add`, `removeChip`, `backspace`, `onKeydown`) only clones a chip from an inert
+  `move`, `choose`, `add`, `pick`, `removeChip`, `backspace`, `onKeydown`) only clones a chip from an inert
   `<template>` or removes one.
 - **htmx:** the input has `hx-get=searchUrl`, `hx-trigger="input changed delay:150ms, focus"` and
   `hx-sync="this:replace"`, so an older answer never overwrites a newer one. Options already chosen
@@ -721,8 +786,8 @@ use it: it has no chips (see "Suggesting text field" below).
   delegation), and `mousedown` on the list is cancelled so the input keeps focus and the click is
   not lost.
 - **Tests:** `FormComponentsPageTest` (the ARIA wiring and the states), `IngredientOptionsPageTest`
-  (the list and the form), and the browser test `IngredientPickerE2ETest` (pick, search, add, save
-  at phone and desktop size).
+  (the list and the form), and the browser tests `IngredientPickerE2ETest` (pick, search, add, save
+  at phone and desktop size) and `RecipePickerE2ETest` (the strict mode and the sheet).
 
 ### Suggesting text field (#174)
 
@@ -796,7 +861,8 @@ The standalone CLI (no Node) compiles `src/main/css/app.css` into
   keeps focus inside and restores it on close.
   It also adds the CSRF header to htmx
   requests from `<meta name="_csrf">` tags, and redirects to `/` on an htmx 401/403.
-- `sw-register.js` registers the service worker.
+- `sw-register.js` registers the service worker and notes the page's language for the "starting up" page.
+- `starting.js` runs only on the "starting up" page (#212, see "PWA shell").
 
 The layout configures htmx for the strict CSP through a `htmx-config` meta tag: no `eval`, no
 script tags in swapped content, no injected `<style>`, no history snapshots in localStorage, and
@@ -935,18 +1001,38 @@ sent to `/`. Sign-out is the shell's button (a POST to `/logout`, see "App shell
 `manifest.webmanifest` (served as `application/manifest+json` by `ManifestController`), icons in
 `static/icons/` (`favicon.svg`, 192, 512, maskable 512, `apple-touch-icon`: a cartoon wizard on a
 gold tile, generated by `scripts/generate-icons.py`), `static/favicon.ico` for browsers that ask
-for it, and `sw.js` (cache `mm-static-v6` since #160), which only caches `/css`, `/js`, `/icons`,
+for it, and `sw.js` (cache `mm-static-v9` since #212), which only caches `/css`, `/js`, `/icons`,
 `/fonts` and the manifest (stale-while-revalidate). The manifest's `theme_color` is `#6d3fe0`
-and its `background_color` is `#f8f5ff`, the Moonlight brand and stage. It never caches HTML or htmx fragments and there is no offline
-mode. While developing, tick "Update on reload" in the browser's dev tools, or a cached old
+and its `background_color` is `#f8f5ff`, the Moonlight brand and stage. It never caches htmx fragments or a page with data, and there is no offline
+mode. The one page it keeps is described next. While developing, tick "Update on reload" in the browser's dev tools, or a cached old
 stylesheet will confuse you. Chromium reports the manifest as installable; installing on a real
 Android/iOS phone is still a manual check (see the owner checks at the end of this page, #134).
 
 The manifest also has `categories` (food, lifestyle) and three `shortcuts` (Terv, Ételek,
 Alkalmak, pointing at `/plan`, `/meals`, `/occasions`, with `icon-192.png`). `base.jte` adds the
 iOS home-screen metas (`apple-mobile-web-app-capable`, `-title`, `mobile-web-app-capable`) and a
-meta description. The service worker never caches `/share/...` (D28) or any HTML;
+meta description. The service worker never caches `/share/...` (D28);
 `PwaAssetsTest.serviceWorkerPatternNeverMatchesSharePaths` fails if its pattern could match.
+
+### The "starting up" page (#212)
+
+After a quiet period the app sleeps, and waking it takes several seconds. The browser would show
+nothing in that time, so the service worker steps in:
+
+1. When the worker is installed, it stores a copy of `GET /starting` and the files that page loads.
+2. A page load that gets no answer within two seconds, or an error from Cloud Run itself, is answered
+   with that copy. The address bar keeps the wanted address.
+3. The page (`starting/page.jte`, `starting.js`) asks `/actuator/health` every two seconds. When the app
+   answers, it tells the worker and loads the wanted address. After 90 seconds it stops and offers
+   "Try again", so a forgotten tab never keeps the app awake.
+
+What makes it safe: the copy is the same for everybody, has no personal or household data, and starts
+no session. It holds both languages, and the script picks the language of the last page and the theme
+from its cookie. It never appears for share links, the sign-in round trip, form posts or htmx requests,
+and the app's own error pages are never replaced. On a slow connection the worker lets the reload
+through, so the page cannot send itself round in circles.
+
+It cannot help on somebody's very first visit, because the worker is not installed yet.
 
 ## Owner checks before v1.0.0 (#134)
 

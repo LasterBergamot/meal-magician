@@ -86,6 +86,15 @@ class ProductionConfigGuard implements BeanFactoryPostProcessor {
     if (environment.acceptsProfiles(Profiles.of("fake-ai"))) {
       problems.add("the fake-ai profile is for tests and demos and must not run in production");
     }
+    if (environment.acceptsProfiles(Profiles.of("fake-drive"))) {
+      problems.add("the fake-drive profile is for tests and demos and must not run in production");
+    }
+    if (environment.getProperty("mm.recipes.enabled", Boolean.class, false)
+        && isMissing(environment.getProperty("mm.recipes.account"))) {
+      problems.add(
+          "MM_RECIPES_ACCOUNT is not set but mm.recipes.enabled=true (owners need the address to"
+              + " share their folder with)");
+    }
     if (environment.getProperty("mm.ai.enabled", Boolean.class, false)) {
       ASSISTANT_SETTINGS.forEach((property, message) -> {
         if (isMissing(environment.getProperty(property))) {

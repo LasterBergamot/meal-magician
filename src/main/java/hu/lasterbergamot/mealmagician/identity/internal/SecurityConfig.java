@@ -2,6 +2,7 @@ package hu.lasterbergamot.mealmagician.identity.internal;
 
 import hu.lasterbergamot.mealmagician.shared.web.CsrfMeta;
 import hu.lasterbergamot.mealmagician.shared.web.CsrfMetaSource;
+import hu.lasterbergamot.mealmagician.shared.web.StartingPageController;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -65,11 +66,11 @@ class SecurityConfig {
   static final String SHARE_PATH = "/share/{token:[A-Za-z0-9_-]+}";
 
   /**
-   * {@link #SHARE_PATH} as a list, for the guard test that walks every endpoint. These open for GET
-   * only: a POST to the same path, a trailing slash, an extension and a longer path stay behind the
-   * sign-in.
+   * {@link #SHARE_PATH} and the "starting up" page (#212) as a list, for the guard test that walks
+   * every endpoint. These open for GET only: a POST to the same path, a trailing slash, an
+   * extension and a longer path stay behind the sign-in.
    */
-  static final String[] PUBLIC_GET_PATHS = {SHARE_PATH};
+  static final String[] PUBLIC_GET_PATHS = {SHARE_PATH, StartingPageController.PATH};
 
   /**
    * Paths only instance admins may open (the allowlist page, #45). A signed-in person without the
@@ -137,8 +138,11 @@ class SecurityConfig {
   CsrfMetaSource csrfMetaSource() {
     return request -> {
       // The public share page (D28) must create no session and set no cookie. Reading the token's
-      // value would load it from the repository and start a session, so the page gets none.
-      if (request.getRequestURI().startsWith("/share/")) {
+      // value would load it from the repository and start a session, so the page gets none. The
+      // same
+      // goes for the "starting up" page, which every browser fetches once to keep a copy (#212).
+      if (request.getRequestURI().startsWith("/share/")
+          || request.getRequestURI().equals(StartingPageController.PATH)) {
         return null;
       }
       CsrfToken token = (CsrfToken) request.getAttribute(CsrfToken.class.getName());

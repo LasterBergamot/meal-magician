@@ -15,11 +15,13 @@ import hu.lasterbergamot.mealmagician.catalog.MealDetails;
 import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.MealView;
 import hu.lasterbergamot.mealmagician.catalog.OccasionType;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -283,6 +285,40 @@ class OccasionPagesTest {
         .andExpect(
             content()
                 .string(containsString("data-item-id=\"" + withMenu.menu().get(0).id() + "\"")));
+  }
+
+  @Test
+  void theMenuShowsTheRecipeBookBesideAMealWithAFile() throws Exception {
+    OccasionView created = occasion("Vacsora", today());
+    MealView soup =
+        meals.create(anna, annasHome, new MealDetails("Lencsevleves", null, null, List.of()));
+    MealView plain =
+        meals.create(anna, annasHome, new MealDetails("Gombaleves", null, null, List.of()));
+    meals.addRecipe(
+        anna,
+        annasHome,
+        soup.id(),
+        new RecipeFile("file-id-lencse0001", "Lencse.pdf", "application/pdf"));
+    occasions.addItem(anna, annasHome, created.id(), soup.id());
+    occasions.addItem(anna, annasHome, created.id(), plain.id());
+
+    String page =
+        asAnna(get("/occasions/" + created.id()))
+            .andExpect(status().isOk())
+            .andExpect(
+                content()
+                    .string(
+                        containsString(
+                            "href=\"https://drive.google.com/open?id=file-id-lencse0001\" target=\"_blank\"")))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page.split("data-icon=\"book\"", -1)).hasSize(2);
+    assertThat(page)
+        .contains("href=\"/meals/" + soup.id() + "\"")
+        .contains("href=\"/meals/" + plain.id() + "\"");
+    assertThat(Pattern.compile("<a\\b(?:(?!</a>)[\\s\\S])*<a\\b").matcher(page).find()).isFalse();
   }
 
   @Test

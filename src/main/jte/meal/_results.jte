@@ -21,6 +21,9 @@
   @if(page.filter().archived())
     <input type="hidden" name="archived" value="true">
   @endif
+  @if(page.filter().noRecipe())
+    <input type="hidden" name="recipe" value="none">
+  @endif
 </div>
 
 @if(page.libraryEmpty())
@@ -46,8 +49,12 @@
       </div>
     @endif
     <div class="flex flex-wrap items-center justify-between gap-3">
-      @template.ui._chip(label = ctx.t("meal.filter.archived"), selected = page.filter().archived(),
-        attrs = Map.of("hx-get", page.filter().hrefToggleArchived(), "hx-target", "#meal-results", "hx-push-url", "true"))
+      <div class="flex flex-wrap gap-2">
+        @template.ui._chip(label = ctx.t("meal.filter.archived"), selected = page.filter().archived(),
+          attrs = Map.of("hx-get", page.filter().hrefToggleArchived(), "hx-target", "#meal-results", "hx-push-url", "true"))
+        @template.ui._chip(label = ctx.t("meal.recipes.none"), selected = page.filter().noRecipe(),
+          attrs = Map.of("hx-get", page.filter().hrefToggleNoRecipe(), "hx-target", "#meal-results", "hx-push-url", "true"))
+      </div>
       @template.ui._segmented(label = ctx.t("meal.sort.label"), selected = page.filter().sort(), target = "#meal-results", options = List.of(
         new SegmentOption(MealFilter.RECENT, ctx.t("meal.sort.recent"), page.filter().hrefSort(MealFilter.RECENT)),
         new SegmentOption(MealFilter.NAME, ctx.t("meal.sort.name"), page.filter().hrefSort(MealFilter.NAME))))

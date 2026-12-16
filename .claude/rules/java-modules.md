@@ -9,7 +9,7 @@ paths:
 # Java modules (Spring Modulith)
 
 - Base package `hu.lasterbergamot.mealmagician` (PLAN.md D20). Modules: `identity`,
-  `household`, `catalog`, `planning`, `feedback`, `sharing`, `assistant`; `shared` is the
+  `household`, `catalog`, `planning`, `feedback`, `sharing`, `assistant`, `recipes`; `shared` is the
   shared kernel. The module table (who owns what, which events) is PLAN.md §4.1.
 - **`assistant`** depends on `planning`, `feedback`, `catalog`, `household`, `identity` (the
   controllers of #160 use `SignedInUser`; amends the plan's list) and `shared`, and nothing depends
@@ -18,6 +18,18 @@ paths:
   constructor and never take an id from the model; its only write into another module is
   `PlanningService.applyDraft`, called when a member accepts a draft. Never put a display name or
   e-mail address into a prompt (`Pseudonyms`), and keep model calls outside database transactions.
+  Recipe files (D34, #201) reach the model as names only (`AssistantTools.recipeNames`: at most 5, one
+  line, 100 characters, quoted data); never a file id, a link or content, and `MealDocument` ignores them.
+- **`recipes`** (Phase 8, D34, #199) depends on `catalog`, `household`, `identity` and `shared`, and
+  nothing depends on it (the arrow is `recipes -> catalog`). `RecipeService` is the public API; it
+  implements `catalog.RecipeFileLookup` through `internal.CatalogRecipeLookup`, which exists only
+  while `mm.recipes.enabled=true`. `internal.GoogleDriveGateway` is the only class that calls Google:
+  read-only `GET`s of `/drive/v3/files` and `/drive/v3/files/{id}`, never `alt=media` or `/export`
+  (`GoogleDriveGatewayTest` checks). It is off by default; `RecipesGate` makes `/recipes/**` answer
+  204 (the quiet fragments) or 404, and `shared.web.RecipesSwitchSource` tells the pages (the
+  `recipes` flag of `ViewContext`). Drive calls never run inside a transaction, and no method of the
+  module is `@Transactional`. `RecipeFolderStore` (own short transactions) is the only writer of
+  `recipe_folder`. The `fake-drive` profile swaps the Google client for `FakeDriveGateway`.
 - **A module's root package is its public API** (services, DTO/command records, events).
   Everything else lives in `<module>/internal/` (entities, repositories, controllers). Never
   import another module's `internal` package; `ApplicationModules.of(...).verify()` in
@@ -28,7 +40,10 @@ paths:
   `catalog` cannot call `PlanningService` (that would be a cycle). The module that is depended on
   declares an interface in its public package, and the other module implements it in its `internal`
   package: `catalog.RecentMealsProvider`, implemented by `planning.internal.PlanningRecentMeals`.
-  The arrow stays `planning -> catalog`. Shared types follow the same reasoning: `OccasionType`
+  The arrow stays `planning -> catalog`. The same pattern serves Drive: `catalog.RecipeFileLookup`
+  (does this file exist in the household's recipe folder?) is implemented by the `recipes` module
+  (#199), and `catalog.internal.RecipeResolver` takes it through an `ObjectProvider`, so the catalog
+  still works, without new files, where no bean exists. Shared types follow the same reasoning: `OccasionType`
   lives in `catalog`.
 - **Unchecked readers (D28):** the rule "every public service method checks household membership"
   has exactly two guarded exceptions, both for the public share-link page where nobody is signed

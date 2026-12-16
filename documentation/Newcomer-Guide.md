@@ -22,7 +22,7 @@ allowlisted emails get in; households are shared through email-bound invite link
 | JTE + htmx + Alpine + Tailwind | server-rendered, type-safe templates; SPA-like feel without a JS build. htmx swaps server-rendered fragments into the page; Alpine (its CSP build) only holds tiny local state such as an open menu; Tailwind's standalone CLI builds the CSS, so no Node is needed |
 | Design tokens + `ui/` components | one look in two themes: pages use token classes such as `bg-surface` and `text-ink`, and the shared fragments live in `src/main/jte/ui/`. The style guide `/dev/ui` (in `task serve`) shows every one of them |
 | Content-Security-Policy | a response header that makes the browser refuse inline scripts and foreign origins. It is why templates have no `onclick=`, `<script>` blocks or `style=` and why the JS libraries are copied into `static/js/` instead of loaded from a CDN. A test checks the templates |
-| Service worker + manifest | what lets a phone install the app to the home screen. The worker only caches CSS/JS/icons, never pages |
+| Service worker + manifest | what lets a phone install the app to the home screen. The worker caches CSS/JS/icons and one page without any data, the "starting up" page people see while the app wakes from sleep |
 | PostgreSQL + pgvector, Flyway | one DB for app data and the AI meal-search vectors (`meal_embedding`); versioned schema |
 | Spring AI + Gemini on Vertex AI | the optional assistant (module `assistant`). Spring AI is the Java library that talks to the model; Gemini is Google's model; Vertex AI is the Google Cloud service it runs on. The app calls it with the Cloud Run service account, so there is no API key. Only `ModelGateway` makes the calls |
 | Testcontainers | starts a throw-away Postgres in Docker for the integration tests and for the assistant eval (`task ai:eval`) |
@@ -44,7 +44,8 @@ allowlisted emails get in; households are shared through email-bound invite link
 - **Combobox:** a text field with a list under it that narrows as you type, here the ingredient picker
   on the meal form (`ui/_combobox`). You pick a suggestion or type a new name and tap the "Add" row;
   what you picked becomes a removable chip. It is built on the WAI-ARIA combobox pattern, so it works
-  with a keyboard and a screen reader.
+  with a keyboard and a screen reader. The recipe picker on the same form is a strict one: only a
+  listed file can be chosen, and the chip shows the file's name while the form posts its Drive id.
 - **Slot:** one planned meal on a date for a slot type (breakfast, lunch, …).
 - **Template:** a saved day or week of the plan (`plan_template`), applied with merge or replace.
 - **Merge / replace:** the two ways to copy or apply a day or week onto a target that already has

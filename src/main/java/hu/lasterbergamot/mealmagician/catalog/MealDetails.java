@@ -19,6 +19,10 @@ import java.util.List;
  *     most 60 characters and a meal has at most 30. Names that differ only in case or accents
  *     ("Tojás", "tojas") are the same ingredient, and the first spelling wins. Like the tags, this
  *     is the complete set on an edit.
+ * @param recipes the recipe files to put on the meal, at most 10; {@code null} means "leave the
+ *     meal's files as they are" (an old caller that knows nothing about recipes), while an empty
+ *     list removes them all. On a create, {@code null} means none. The files must already be
+ *     checked against Drive (see {@code RecipeResolver}); this module only checks their shape.
  */
 public record MealDetails(
     String name,
@@ -26,7 +30,8 @@ public record MealDetails(
     String recipeUrl,
     List<String> tags,
     Collection<OccasionType> occasionTypes,
-    List<String> ingredients) {
+    List<String> ingredients,
+    List<RecipeFile> recipes) {
 
   /**
    * Details for a meal that suits no particular occasion and has no ingredients: the form every
@@ -38,7 +43,7 @@ public record MealDetails(
    * @param tags the tag names, may be {@code null}
    */
   public MealDetails(String name, String notes, String recipeUrl, List<String> tags) {
-    this(name, notes, recipeUrl, tags, null, List.of());
+    this(name, notes, recipeUrl, tags, null, List.of(), null);
   }
 
   /**
@@ -57,6 +62,27 @@ public record MealDetails(
       String recipeUrl,
       List<String> tags,
       Collection<OccasionType> occasionTypes) {
-    this(name, notes, recipeUrl, tags, occasionTypes, List.of());
+    this(name, notes, recipeUrl, tags, occasionTypes, List.of(), null);
+  }
+
+  /**
+   * Details without recipe files: the shape callers used before recipe files existed. On an edit
+   * the meal's files are left as they are.
+   *
+   * @param name the meal's name
+   * @param notes the notes, may be {@code null}
+   * @param recipeUrl the recipe link, may be {@code null}
+   * @param tags the tag names, may be {@code null}
+   * @param occasionTypes the occasion types, may be {@code null}
+   * @param ingredients the ingredient names, may be {@code null}
+   */
+  public MealDetails(
+      String name,
+      String notes,
+      String recipeUrl,
+      List<String> tags,
+      Collection<OccasionType> occasionTypes,
+      List<String> ingredients) {
+    this(name, notes, recipeUrl, tags, occasionTypes, ingredients, null);
   }
 }

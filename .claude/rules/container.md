@@ -20,7 +20,12 @@ paths:
   after touching the Dockerfile or the JVM flags. The runtime image has no curl or wget, so the
   `HEALTHCHECK` uses bash's `/dev/tcp`.
 - `JAVA_TOOL_OPTIONS` sets memory via `-XX:MaxRAMPercentage`, never a fixed `-Xmx` larger than
-  the Cloud Run memory limit.
+  the Cloud Run memory limit. It also holds `-XX:TieredStopAtLevel=1` (#210): the fast compiler only,
+  because a cold start is mostly CPU time. The Dockerfile and `release.yml` each set the variable and
+  must agree, or the JVM may ignore the AOT cache without an error; `JvmFlagsTest` compares them.
+- **Cold start and Neon (#211):** `DatabaseWakeUp`, called first in `main`, opens and closes one
+  connection on a second thread when `SPRING_DATASOURCE_URL` is a Postgres address, so Neon wakes while
+  Spring loads. It runs once per start, never on a timer (D11), and logs nothing.
 - **compose.yml:** Postgres with pgvector for local dev. **compose.e2e.yml:** app image + Postgres
   + a stub OIDC provider (`navikt/mock-oauth2-server`, digest-pinned, config in
   `src/e2eTest/stub-oidc/config.json`), used only by `task test-e2e` / `task test-e2e:run`. The app discovers the stub as
@@ -42,7 +47,19 @@ paths:
   Then it creates a GitHub Release with generated notes. Runs queue, never cancel. It is the one
   workflow with `contents: write` and `id-token: write`, and as a `workflow_run` workflow it must
   only check out the commit CI passed on `main`, never pull-request code.
+- **Monthly image check (#215):** `image-check.yml` (cron, 1st of the month; or by hand, optionally for
+  another version) pulls the image Cloud Run serves and scans it with the CI gate's rules.
+  `scripts/image_check.sh` opens, comments on or closes one issue (`ImageCheckScriptTest`). Issue and log
+  are public: numbers only, never a package or a CVE; details go to code scanning, category
+  `live-image`. (The sign-in steps do print the project id, here and in `release.yml`: it is a
+  repository variable, and GitHub hides only secrets.) It signs in as `mm-deployer`, so it runs from `main` only and must never deploy.
+  It sends the app no request (D11). The trial build of `main` may fail without losing the report. No keep-alive trick against GitHub's 60-day switch-off: GitHub
+  blocked the best-known project for that over its terms.
 - **Cloud Run + Neon (D11):** min 0 / max 1 instances, request-based billing; nothing in the app
   or CI may ping the app or the database periodically. Secrets in Secret Manager, config in
   GitHub variables, never in the repo. Runbook: `documentation/Hosting-Setup.md`.
-- Trivy scans the image in CI and uploads SARIF.
+- Trivy scans the image in CI and uploads SARIF. The gate fails on any fixable HIGH/CRITICAL finding,
+  and a pinned base image lags behind Ubuntu, so the runtime stage runs `apt-get upgrade`. Keep
+  `APT::Update::Error-Mode=any` there: without it a failed download passes silently. `ci.yml`
+  passes the date as `OS_UPDATES_DAY`, so the layer cache never serves updates older than a day.
+  The step stays **before** the AOT training run, which records the final image's JRE setup.

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -153,6 +154,53 @@ class ProductionConfigGuardTest {
 
     assertProblem(scripted, "fake-ai");
     assertThat(ProductionConfigGuard.problems(real)).isEmpty();
+  }
+
+  @Test
+  void theFakeDriveProfileIsRefused() {
+    var fake = validEnvironment();
+    fake.setActiveProfiles("prod", "fake-drive");
+
+    assertProblem(fake, "fake-drive");
+  }
+
+  @Test
+  void recipesOffNeedsNoAccount() {
+    assertThat(ProductionConfigGuard.problems(validEnvironment())).isEmpty();
+    assertThat(
+            ProductionConfigGuard.problems(
+                validEnvironment().withProperty("mm.recipes.enabled", "false")))
+        .isEmpty();
+  }
+
+  @Test
+  void recipesOnWithTheAccountPasses() {
+    var on =
+        validEnvironment()
+            .withProperty("mm.recipes.enabled", "true")
+            .withProperty("mm.recipes.account", "mm-runtime@project.iam.gserviceaccount.com");
+
+    assertThat(ProductionConfigGuard.problems(on)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", "not-configured"})
+  void recipesOnWithoutTheAccountIsRefused(String account) {
+    var on =
+        validEnvironment()
+            .withProperty("mm.recipes.enabled", "true")
+            .withProperty("mm.recipes.account", account);
+
+    assertProblem(on, "MM_RECIPES_ACCOUNT");
+    assertThatThrownBy(() -> check(on))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("MM_RECIPES_ACCOUNT");
+  }
+
+  @Test
+  void recipesOnWithTheAccountMissingEntirelyIsRefused() {
+    assertProblem(
+        validEnvironment().withProperty("mm.recipes.enabled", "true"), "MM_RECIPES_ACCOUNT");
   }
 
   /** Runs the guard the way Spring does: against a bean factory that knows the environment. */

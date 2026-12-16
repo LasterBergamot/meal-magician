@@ -17,6 +17,7 @@ import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.MealView;
 import hu.lasterbergamot.mealmagician.catalog.OccasionType;
 import hu.lasterbergamot.mealmagician.catalog.RecentMealsProvider;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -25,7 +26,7 @@ import org.springframework.beans.factory.ObjectProvider;
 class MealPageModelsTest {
 
   private static MealView meal(long id, String name) {
-    return new MealView(id, name, null, null, List.of(), List.of(), false, 0, List.of());
+    return new MealView(id, name, null, null, List.of(), List.of(), false, 0, List.of(), List.of());
   }
 
   // ---- MealFilter ----
@@ -67,6 +68,59 @@ class MealPageModelsTest {
 
     assertThat(filter.hrefToggleTag("vegan")).isEqualTo("/meals");
     assertThat(filter.hrefToggleTag("Quick")).isEqualTo("/meals?tag=Quick");
+  }
+
+  @Test
+  void theNoRecipeSwitchIsKeptByEveryOtherLinkAndFlipsAlone() {
+    MealFilter filter = MealFilter.of("soup", null, null, false, null, true);
+
+    assertThat(filter.href()).isEqualTo("/meals?q=soup&recipe=none");
+    assertThat(filter.hrefToggleArchived()).isEqualTo("/meals?q=soup&archived=true&recipe=none");
+    assertThat(filter.hrefSort(MealFilter.NAME)).isEqualTo("/meals?q=soup&sort=name&recipe=none");
+    assertThat(filter.hrefToggleNoRecipe()).isEqualTo("/meals?q=soup");
+    assertThat(MealFilter.of(null, null, false, null).hrefToggleNoRecipe())
+        .isEqualTo("/meals?recipe=none");
+    assertThat(filter.hrefClear()).isEqualTo("/meals");
+  }
+
+  @Test
+  void theNoRecipeSwitchNarrowsTheListLikeASearch() {
+    MealFilter switched = MealFilter.of(null, null, null, false, null, true);
+
+    assertThat(switched.narrows()).isTrue();
+    assertThat(switched.active()).isTrue();
+    assertThat(MealFilter.of(null, null, null, false, null, false).narrows()).isFalse();
+    assertThat(MealFilter.of(null, null, false, null).noRecipe()).isFalse();
+  }
+
+  @Test
+  void theNoRecipeFilterDropsMealsWithAFileAndKeepsTheFullChipLists() {
+    MealService meals = mock(MealService.class);
+    MealView withFile =
+        new MealView(
+            1,
+            "a",
+            null,
+            null,
+            List.of(),
+            List.of(),
+            false,
+            0,
+            List.of("Tojás"),
+            List.of(new RecipeFile("file-id-soup0001", "A.pdf", "application/pdf")));
+    when(meals.search(1, 2, new MealSearch("", "", "", false)))
+        .thenReturn(List.of(withFile, meal(2, "b")));
+    when(meals.search(1, 2, new MealSearch(null, null, null, false)))
+        .thenReturn(List.of(withFile, meal(2, "b")));
+    when(meals.tagNames(1, 2)).thenReturn(List.of("vegan"));
+
+    MealsPage page =
+        new MealsPageFactory(meals, provider(null))
+            .page(1, 2, MealFilter.of(null, null, null, false, "name", true), "");
+
+    assertThat(page.meals()).extracting(MealView::id).containsExactly(2L);
+    assertThat(page.tags()).containsExactly("vegan");
+    assertThat(page.ingredients()).containsExactly("Tojás");
   }
 
   // ---- MealsPage ----
@@ -170,7 +224,7 @@ class MealPageModelsTest {
 
   private static MealView withIngredients(long id, String... ingredients) {
     return new MealView(
-        id, "m" + id, null, null, List.of(), List.of(), false, 0, List.of(ingredients));
+        id, "m" + id, null, null, List.of(), List.of(), false, 0, List.of(ingredients), List.of());
   }
 
   // ---- MealFilter and ingredients ----
@@ -228,7 +282,8 @@ class MealPageModelsTest {
             List.of(OccasionType.PARTY),
             false,
             3,
-            List.of("egg"));
+            List.of("egg"),
+            List.of());
 
     MealForm form = MealForm.of(stored);
 
@@ -250,7 +305,8 @@ class MealPageModelsTest {
 
   @Test
   void theTypedTagsAreSplitAtCommasAndBlankPiecesDropped() {
-    MealForm form = new MealForm(null, 0, "x", "", "", " a , ,b,, ", java.util.Set.of(), List.of());
+    MealForm form =
+        new MealForm(null, 0, "x", "", "", " a , ,b,, ", java.util.Set.of(), List.of(), null);
 
     assertThat(form.details().tags()).containsExactly("a", "b");
     assertThat(MealForm.blank().editing()).isFalse();
@@ -264,7 +320,7 @@ class MealPageModelsTest {
         .containsExactly("Salt, coarse", "Egg");
     assertThat(MealForm.namesOf(null)).isEmpty();
     MealForm form =
-        new MealForm(null, 0, "x", "", "", "", java.util.Set.of(), List.of("Salt, coarse"));
+        new MealForm(null, 0, "x", "", "", "", java.util.Set.of(), List.of("Salt, coarse"), null);
     assertThat(form.details().ingredients()).containsExactly("Salt, coarse");
   }
 
@@ -281,6 +337,12 @@ class MealPageModelsTest {
     assertThat(rejection(form, MealProblem.TAG_INVALID).error("tags")).isNotNull();
     assertThat(rejection(form, MealProblem.TAG_INVALID).error("name")).isNull();
     assertThat(rejection(form, MealProblem.INGREDIENT_INVALID).error("ingredients")).isNotNull();
+    assertThat(rejection(form, MealProblem.RECIPE_LIMIT).error("recipes"))
+        .isEqualTo("meal.error.recipes.limit");
+    assertThat(rejection(form, MealProblem.RECIPE_UNKNOWN).error("recipes"))
+        .isEqualTo("meal.error.recipes.unknown");
+    assertThat(rejection(form, MealProblem.RECIPES_UNAVAILABLE).error("recipes"))
+        .isEqualTo("meal.error.recipes.unavailable");
     assertThat(form.details().ingredients()).isEmpty();
     assertThat(MealFormPage.of(form).conflict()).isFalse();
     assertThat(MealFormPage.stale(form).conflict()).isTrue();
@@ -323,5 +385,29 @@ class MealPageModelsTest {
     assertThat(QuickAdd.variantOf(QuickAdd.SHEET)).isEqualTo(QuickAdd.SHEET);
     assertThat(QuickAdd.variantOf("anything else")).isEqualTo(QuickAdd.BAR);
     assertThat(QuickAdd.variantOf(null)).isEqualTo(QuickAdd.BAR);
+  }
+
+  @Test
+  void recipeChipsShowTheNameAndKeepTheIdAsTheValue() {
+    RecipeFile stew = new RecipeFile("file-id-00001", "Soup.pdf", "application/pdf");
+    MealForm form = MealForm.forRecipe(stew);
+
+    assertThat(form.name()).isEqualTo("Soup");
+    assertThat(form.recipeChips("Unknown"))
+        .containsExactly(
+            new hu.lasterbergamot.mealmagician.shared.web.ComboChip("file-id-00001", "Soup.pdf"));
+    assertThat(form.details().recipes()).containsExactly(stew);
+  }
+
+  @Test
+  void aFileWithoutAKnownNameIsAnUnknownChipAndAFormWithoutFilesHasNoChips() {
+    MealForm unresolved =
+        MealForm.blank().withRecipes(List.of(new RecipeFile("file-id-00002", null, null)));
+
+    assertThat(unresolved.recipeChips("Unknown"))
+        .extracting(c -> c.label())
+        .containsExactly("Unknown");
+    assertThat(MealForm.blank().withRecipes(null).recipeChips("Unknown")).isEmpty();
+    assertThat(MealForm.blank().withRecipes(null).details().recipes()).isNull();
   }
 }

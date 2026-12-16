@@ -12,7 +12,7 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
 - **Application class** `MealMagicianApplication` starts Spring Boot; everything lives below its
   package `hu.lasterbergamot.mealmagician`.
 - **Modules** (Spring Modulith): `identity`, `household`, `catalog`, `planning`, `feedback`,
-  `sharing`, `assistant` and the open shared kernel `shared`. Each has a `package-info.java` that says what the
+  `sharing`, `assistant`, `recipes` and the open shared kernel `shared`. Each has a `package-info.java` that says what the
   module owns; `catalog` and `planning` have their services, `catalog` also has the meal pages and `planning` the week
   page;
   `feedback` has the ratings backend and `sharing` the share links with their public page (both
@@ -20,6 +20,44 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
   everything else goes in `internal/` and other modules may not import it.
   `ModularityTests` fails the build on a violation and writes module docs to
   `build/spring-modulith-docs`.
+- **Recipe files from Google Drive (#199), module `recipes`:** a household's owner connects one Drive
+  folder (shared with the app's runtime account as Viewer); members search its files and link them to
+  meals (the pages come in #202 to #204). **Off by default** (`mm.recipes.enabled=false`): no Google
+  call, no credentials, the quiet fragments (`/recipes/folder`, `/recipes/check`, `/recipes/options`)
+  answer 204 and every other `/recipes/**` route 404 (`RecipesGate`).
+  - **Drive client.** `GoogleDriveGateway` (a `RestClient` with connect and read timeouts of
+    `mm.recipes.timeout`, token from the runtime account through Google's application default
+    credentials with the `drive.readonly` scope, renewed by the library from Google's `expires_in`)
+    only sends `GET` to `/drive/v3/files` and `/drive/v3/files/{id}`; it never downloads content.
+    Query text is escaped; pages are followed (1000 a page, at most 50 parents a query, text matches
+    at most 3 pages). Every failure is a `RecipesUnavailableException` with the status only.
+    `FakeDriveGateway` (`fake-drive` profile) replaces it for tests and demos.
+  - **Connected folder.** `recipe_folder` (V16) through `RecipeFolderStore`; `RecipeService.connect`
+    checks owner role, the link form, that Drive shows the folder, that it is a folder, that its
+    Drive owner is the person connecting and that no other household has it
+    (`FolderRefusedException` with a `FolderProblem`).
+  - **File list and search.** `RecipeIndex` keeps an immutable list per household (breadth first
+    walk, shortcuts to files under their target, limits `max-files` 2000 and `max-folders` 200 that
+    set `truncated`), for 10 minutes (`index-ttl`), but an empty list only 1 minute
+    (`empty-index-ttl`, because a new share reaches the files after a few minutes). One load runs at a
+    time per household; a failed reload serves the older list marked stale and waits 30 seconds.
+    Names are matched in the app after folding accents; text inside files is matched by Google
+    (`textMatches`, from 3 characters) and **every match outside the household's own list is
+    dropped**. `RecipeService.check` says OK, MISSING or UNKNOWN and never MISSING when unsure.
+  - **Picker list.** `GET /recipes/options?q=&name=` (`RecipeOptionsController`,
+    `recipes/_options.jte`) returns `<li role="option" data-value data-label>` rows and one notice row.
+  - **Meal form, meal page and check (#203).** The form posts only Drive file ids (`recipes`);
+    `MealFormController` resolves them with `catalog.internal.RecipeResolver` before `MealService`
+    runs (ids the meal already links come from the meal, so a save works while Drive is down), and
+    passes `null` files when the feature is off, which leaves the meal's files alone.
+    `MealRecipesController` (`POST /meals/{id}/recipes` and `.../{fileId}/remove`, a 404 while off)
+    links and unlinks one file at once. `RecipeCheckController` (`GET /recipes/check?meal=<id>`, in
+    `recipes`) is the one route there that reads a meal: it asks `RecipeService.check` and answers
+    with out-of-band badges for MISSING files and a note when some file is UNKNOWN.
+    `GET /meals/new?recipe=<id>` starts a meal from one file.
+  - **Wiring.** `CatalogRecipeLookup` implements `catalog.RecipeFileLookup` (only while on);
+    `RecipesSwitchBean` feeds the `recipes` flag of `ViewContext`; `ProductionConfigGuard` refuses
+    `fake-drive` and a missing `MM_RECIPES_ACCOUNT`. Setup: `Hosting-Setup.md` part 10.
 - **The assistant (#157 to #162), module `assistant`:** the foundation (#157) comes first below, then
   the features that sit on it. It is **off by default** (`mm.ai.enabled=false`): then no Google
   client exists, no credentials are needed and the app starts as fast as before.
@@ -76,13 +114,15 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     cannot ask for another household (a test checks every tool's parameters and schema, and that
     each returns nothing when the data is in another household), and **no tool writes anything**.
     The tools are `recentWeeks` (up to 8 weeks), `searchMeals` (semantic, via the index, up to 15,
-    with tags and ingredients; the first call of a request syncs the index), `mealDetails` (up to
-    15), `householdPreferences` (liked, disliked and comments per member, from
+    each hit is the id, the name and `hasRecipe`; the first call of a request syncs the index),
+    `mealDetails` (up to 15, with tags, ingredients and the recipe file names, #201), `householdPreferences` (liked, disliked and comments per member, from
     `RatingService.recent`), `upcomingOccasions` (up to 90 days) and `currentDate` (with
     "Hungary, Central Europe" so the model can judge the season). Every limit is clamped.
   - **What is anonymised.** Members are "member 1", "member 2" ... (`Pseudonyms`, numbered by user
     id); a member who left is "a former member". A display name or an e-mail address is never put
     into a prompt or a tool result. What does go to Google: meal names, notes, tags, ingredients,
+    the **names** of a meal's recipe files (#201, D34: at most 5 per meal, one line, 100 characters,
+    quoted data; never a file id, a link or a file's content; the embedding text is unchanged),
     occasion names, dates, slot types, ratings and the **rating comments** and the member's request
     as typed (a member can write a name into those; the privacy note says so). All member text is
     data: the system prompt says so, the request and follow-ups are put into the prompt as quoted
@@ -316,6 +356,36 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     loser waits for the winner and then simply finds its row. It stays in the caller's
     transaction, so a refused meal leaves no stray tag or ingredient. `PostgresNameRaceTests` forces the
     overlap and fails without the fix.
+  - **Recipe files from Google Drive (V16, #198, Phase 8):** a meal can carry up to 10 Drive files
+    next to its single `recipeUrl` (which stays until #205). The tables are `meal_recipe` (primary key
+    `(meal_id, file_id)`, a copy of the file `name` and `mime_type`, `position`, `household_id`, and a
+    composite foreign key to `meal`, so the database refuses a link across households) and
+    `recipe_folder` (one connected folder per household, used from #199). Public types in `catalog`:
+    `RecipeFile(fileId, name, mimeType)` (`href()` builds `https://drive.google.com/open?id=` plus the
+    id on the server, `kind()`, `suggestedMealName()`, `isValidId`), `RecipeKind`, `RecipeUse`,
+    `RecipeFileLookup` (implemented by the `recipes` module, #199) and `RecipesUnavailableException`.
+    `MealDetails` and `MealView` got a last component `recipes`; **`null` in `MealDetails.recipes`
+    leaves a meal's files as they are, an empty list removes them all** (the older constructors pass
+    `null`, so an old caller cannot wipe files). The ids must match `[A-Za-z0-9_-]{10,128}`
+    (`RECIPE_UNKNOWN`), more than 10 different files is `RECIPE_LIMIT`, and a posted list drops
+    repeats and keeps the order. `MealView.recipes()` is never `null`.
+  - **Recipe methods:** `MealService.addRecipe(userId, householdId, mealId, file)` appends (no change
+    if already linked), `removeRecipe(..., fileId)` (no change if not linked), `refreshRecipeNames(userId,
+    householdId, namesById)` (updates only names that differ, returns how many; no version change and
+    no event, names cut to 300 characters) and `recipeUse(userId, householdId)` (`RecipeUse(fileId,
+    mealId, mealName, archived)`, for the overview). All are membership-checked and scoped by
+    household: another household's meal is `MealNotFoundException` (404). `search` reads every
+    meal's files in one query, like the ingredients. `catalog.internal.RecipeResolver.resolve(userId,
+    householdId, current, postedIds)` turns the ids a form posted into files: ids already linked are
+    taken from the meal without asking Drive, only new ones go to `RecipeFileLookup` (an unknown one is
+    `RECIPE_UNKNOWN`, a Drive failure or a missing lookup bean is `RECIPES_UNAVAILABLE`); it must be
+    called outside a transaction. `MealFormPage` shows the three new problems under the field
+    `recipes` (`meal.error.recipes.limit`, `.unknown`, `.unavailable`).
+  - **Version rule for files:** adding or removing a file, and an `edit` that changes the files,
+    raise the meal's `version` although no `meal` column changed, so a form opened earlier is refused
+    as stale; a name refresh does not. The service does it with `EntityManager.lock(meal,
+    PESSIMISTIC_FORCE_INCREMENT)`, which also queues two simultaneous adds so the limit of 10 holds.
+    `MealDocument` (the assistant's embedding text) ignores files, so no meal is embedded again.
   - **Known gaps:** none at the moment. Until the picker (#156) the meal form sends no ingredients,
     so saving a meal through the form clears its ingredients.
 - **Weekly plan (#80), module `planning`:** `PlanningService` is the public entry point. `week`
@@ -508,7 +578,8 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     templates with their items, see the copy, occasion and template bullets above),
     `V10__rating.sql` (`rating`, see the ratings bullet above), `V11__share_link.sql`
     (`share_link`, see the share links bullet above) and `V12__ingredient.sql` (`ingredient`,
-    `meal_ingredient` and the starter list `ingredient_seed`, see the meal library above).
+    `meal_ingredient` and the starter list `ingredient_seed`, see the meal library above) and
+    `V16__recipes.sql` (`meal_recipe` and `recipe_folder`, see the recipe files bullet above).
   - **Profiles:** `dev` points at in-memory H2 in PostgreSQL mode; `postgres` points at the
     compose Postgres (override with `SPRING_DATASOURCE_URL`/`_USERNAME`/`_PASSWORD`) and adds the
     `postgresql/` folder. Use them together as `dev,postgres`. With no profile there is no

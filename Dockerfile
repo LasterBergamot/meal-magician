@@ -9,7 +9,7 @@
 # digest from `docker image inspect eclipse-temurin:25-jdk --format '{{index .RepoDigests 0}}'`
 # (Dependabot's docker ecosystem proposes the same change weekly).
 
-FROM eclipse-temurin:25-jdk@sha256:83f4a7fc27df94dcc7b8de04d14cbbba8da14406f921e966969c3b09000aa507 AS build
+FROM eclipse-temurin:25-jdk@sha256:b8705e936964c228dfce359e63dbf08f6c69cb380ed1d576b1f6b1064f15567d AS build
 # scripts/install-tailwind.sh downloads the Tailwind CLI with curl, which the JDK image lacks.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends curl \
@@ -27,15 +27,29 @@ RUN --mount=type=cache,target=/root/.gradle \
     # Unpack into app.jar + lib/: CDS and AOT caches cannot read the nested jars of a fat jar.
     && java -Djarmode=tools -jar build/libs/app.jar extract --destination /workspace/extracted
 
-FROM eclipse-temurin:25-jre@sha256:ecdc0adb37bde1a281c4d245a3cd535004b1fc8322d560f5b09463b248c81df0
+FROM eclipse-temurin:25-jre@sha256:a640968ae55027b322cedd5f8228b01a84baff0b9e9360e47601c6a111ba1699
+# Ubuntu's security updates on top of the pinned base image: the image on Docker Hub can be weeks
+# behind, and the Trivy gate in CI fails on every high finding that already has a fix.
+# `Error-Mode=any` matters: without it `apt-get update` succeeds even when nothing could be
+# downloaded, and the updates would be skipped silently.
+# CI passes the date as OS_UPDATES_DAY. A changed value makes BuildKit run this step again, so its
+# layer cache never serves updates older than a day. A build without a cache needs no value.
+ARG OS_UPDATES_DAY=unset
+RUN echo "Ubuntu updates for: ${OS_UPDATES_DAY}" \
+    && apt-get -o APT::Update::Error-Mode=any update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 # uid 10001 is not in use by the base image; no home directory and no login shell.
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=build /workspace/extracted/ ./
 # Set before the training run below on purpose: the cache is only valid for the heap settings it
-# was recorded with. Cloud Run overrides the variable with its own value (D11).
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+# was recorded with. Cloud Run overrides the variable with its own value (D11), which must be the
+# same: JvmFlagsTest compares this line with release.yml.
+# TieredStopAtLevel=1 (#210) keeps to the JVM's fast compiler: most of a cold start is CPU time, and
+# this app waits for the database far more than it computes.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1"
 # Start the app once to record which classes it loads (the `dev` profile brings an in-memory H2,
 # so no database is needed), and write them to a JDK 25 AOT cache. `onRefresh` stops the app as
 # soon as the Spring context is ready. At runtime a missing or stale cache is ignored, so a

@@ -10,6 +10,8 @@ import hu.lasterbergamot.mealmagician.catalog.internal.MealIngredientName;
 import hu.lasterbergamot.mealmagician.catalog.internal.MealIngredientRepository;
 import hu.lasterbergamot.mealmagician.catalog.internal.MealOccasionType;
 import hu.lasterbergamot.mealmagician.catalog.internal.MealOccasionTypeRepository;
+import hu.lasterbergamot.mealmagician.catalog.internal.MealRecipe;
+import hu.lasterbergamot.mealmagician.catalog.internal.MealRecipeRepository;
 import hu.lasterbergamot.mealmagician.catalog.internal.MealRepository;
 import hu.lasterbergamot.mealmagician.catalog.internal.MealTag;
 import hu.lasterbergamot.mealmagician.catalog.internal.MealTagName;
@@ -19,6 +21,8 @@ import hu.lasterbergamot.mealmagician.catalog.internal.Tag;
 import hu.lasterbergamot.mealmagician.catalog.internal.TagRepository;
 import hu.lasterbergamot.mealmagician.catalog.internal.TagUse;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -28,6 +32,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
@@ -65,12 +70,14 @@ public class MealService {
   private final MealTagRepository mealTags;
   private final IngredientRepository ingredients;
   private final MealIngredientRepository mealIngredients;
+  private final MealRecipeRepository mealRecipes;
   private final IngredientSeedRepository ingredientSeeds;
   private final NameWriter names;
   private final MealOccasionTypeRepository occasionTypes;
   private final HouseholdService households;
   private final ApplicationEventPublisher events;
   private final Clock clock;
+  private final EntityManager entityManager;
 
   /**
    * Creates the service.
@@ -80,12 +87,15 @@ public class MealService {
    * @param mealTags persistence for the meal-tag links
    * @param ingredients persistence for ingredients
    * @param mealIngredients persistence for the meal-ingredient links
+   * @param mealRecipes persistence for the Drive recipe files on meals
    * @param ingredientSeeds read access to the starter ingredient list
    * @param names the race-safe find-or-create for tags and ingredients
    * @param occasionTypes persistence for the occasion types a meal suits
    * @param households the household service, which does the membership check
    * @param events publishes {@link MealChanged}
    * @param clock the application clock, for the creation time
+   * @param entityManager the JPA entity manager, used only to raise a meal's version when just its
+   *     recipe files changed
    */
   public MealService(
       MealRepository meals,
@@ -93,23 +103,27 @@ public class MealService {
       MealTagRepository mealTags,
       IngredientRepository ingredients,
       MealIngredientRepository mealIngredients,
+      MealRecipeRepository mealRecipes,
       IngredientSeedRepository ingredientSeeds,
       NameWriter names,
       MealOccasionTypeRepository occasionTypes,
       HouseholdService households,
       ApplicationEventPublisher events,
-      Clock clock) {
+      Clock clock,
+      EntityManager entityManager) {
     this.meals = meals;
     this.tags = tags;
     this.mealTags = mealTags;
     this.ingredients = ingredients;
     this.mealIngredients = mealIngredients;
+    this.mealRecipes = mealRecipes;
     this.ingredientSeeds = ingredientSeeds;
     this.names = names;
     this.occasionTypes = occasionTypes;
     this.households = households;
     this.events = events;
     this.clock = clock;
+    this.entityManager = entityManager;
   }
 
   /**
@@ -117,12 +131,13 @@ public class MealService {
    *
    * @param userId the {@code app_user} id of the person adding it
    * @param householdId the household the meal joins
-   * @param details the name, notes, recipe link, tags and ingredients; {@code details} itself must
-   *     not be {@code null}, but its fields may be
+   * @param details the name, notes, recipe link, tags, ingredients and recipe files; {@code
+   *     details} itself must not be {@code null}, but its fields may be
    * @return the new meal as the library shows it
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
    *     not a member of the household
-   * @throws InvalidMealException if a field breaks its rule (see {@link MealProblem})
+   * @throws InvalidMealException if a field breaks its rule (see {@link MealProblem}), including
+   *     {@code RECIPE_LIMIT} and {@code RECIPE_UNKNOWN} for the recipe files
    */
   public MealView create(long userId, long householdId, MealDetails details) {
     households.require(householdId, userId);
@@ -134,8 +149,9 @@ public class MealService {
     List<String> tagNames = attachTags(householdId, meal, clean.tags());
     List<String> ingredientNames = attachIngredients(householdId, meal, clean.ingredients());
     List<OccasionType> types = attachOccasionTypes(householdId, meal, clean.occasionTypes());
+    Recipes recipes = attachRecipes(householdId, meal, clean.recipes());
     publish(meal);
-    return view(meal, tagNames, types, ingredientNames);
+    return view(meal, tagNames, types, ingredientNames, recipes.files());
   }
 
   /**
@@ -160,6 +176,11 @@ public class MealService {
    * for the household if it does not exist. The ingredients and the occasion types work the same
    * way (a removed ingredient stays in the household's list, only its link to the meal goes).
    *
+   * <p>The recipe files are different: {@code details.recipes() == null} leaves the meal's files
+   * untouched (so a caller that knows nothing about recipes cannot wipe them), while an empty list
+   * removes them all. Adding or removing a file raises the meal's {@code version}, like any other
+   * change, so a form opened earlier is refused as stale.
+   *
    * <p>A concurrent edit of the same meal fails with JPA's optimistic-lock exception when the
    * change is written, because the meal's {@code version} has moved on. The page turns that into a
    * "someone else changed this, reload" message. Use {@link #edit(long, long, long, MealDetails,
@@ -168,7 +189,8 @@ public class MealService {
    * @param userId the {@code app_user} id of the person editing
    * @param householdId the household the meal belongs to
    * @param mealId the meal to edit
-   * @param details the new name, notes, recipe link, tags, occasion types and ingredients
+   * @param details the new name, notes, recipe link, tags, occasion types, ingredients and recipe
+   *     files
    * @return the meal after the change
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
    *     not a member of the household
@@ -217,13 +239,23 @@ public class MealService {
           "Meal " + mealId + " is at version " + meal.getVersion() + ", not " + expectedVersion);
     }
     Normalized clean = normalize(details);
+    boolean fieldsChanged =
+        !Objects.equals(meal.getName(), clean.name())
+            || !Objects.equals(meal.getNotes(), clean.notes())
+            || !Objects.equals(meal.getRecipeUrl(), clean.recipeUrl());
     meal.change(clean.name(), clean.notes(), clean.recipeUrl());
     List<String> tagNames = attachTags(householdId, meal, clean.tags());
     List<String> ingredientNames = attachIngredients(householdId, meal, clean.ingredients());
     List<OccasionType> types = attachOccasionTypes(householdId, meal, clean.occasionTypes());
+    Recipes recipes = attachRecipes(householdId, meal, clean.recipes());
+    if (recipes.changed() && !fieldsChanged) {
+      // A changed field already makes Hibernate raise the version when the meal is flushed below;
+      // raising it here as well would count one edit twice.
+      bumpVersion(meal);
+    }
     meals.saveAndFlush(meal);
     publish(meal);
-    return view(meal, tagNames, types, ingredientNames);
+    return view(meal, tagNames, types, ingredientNames, recipes.files());
   }
 
   /**
@@ -314,6 +346,7 @@ public class MealService {
     Map<Long, List<String>> namesByMeal = tagNamesByMeal(householdId);
     Map<Long, List<String>> ingredientsByMeal = ingredientNamesByMeal(householdId);
     Map<Long, List<OccasionType>> typesByMeal = occasionTypesByMeal(householdId);
+    Map<Long, List<RecipeFile>> recipesByMeal = recipesByMeal(householdId);
     return meals
         .search(householdId, pattern, tagId, ingredientId, search.includeArchived())
         .stream()
@@ -322,7 +355,8 @@ public class MealService {
                 meal,
                 namesByMeal.getOrDefault(meal.getId(), List.of()),
                 typesByMeal.getOrDefault(meal.getId(), List.of()),
-                ingredientsByMeal.getOrDefault(meal.getId(), List.of())))
+                ingredientsByMeal.getOrDefault(meal.getId(), List.of()),
+                recipesByMeal.getOrDefault(meal.getId(), List.of())))
         .toList();
   }
 
@@ -419,6 +453,122 @@ public class MealService {
         .toList();
   }
 
+  /**
+   * Adds one recipe file to a meal, after its existing files. Adding a file the meal already has
+   * changes nothing: no new row, no version change, no event.
+   *
+   * <p>The file must already be checked against the household's Drive folder (see {@code
+   * RecipeResolver}); this method checks only its shape. A change raises the meal's {@code version}
+   * even though no column of the meal changed, so an edit form opened earlier is refused as stale.
+   *
+   * @param userId the {@code app_user} id of the person adding
+   * @param householdId the household the meal belongs to
+   * @param mealId the meal
+   * @param file the file to link
+   * @return the meal after the change
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member of the household
+   * @throws MealNotFoundException if the meal does not exist in this household (checked before the
+   *     file, so a meal of another household is a 404 whatever was sent)
+   * @throws InvalidMealException with {@code RECIPE_UNKNOWN} if the id is malformed, or {@code
+   *     RECIPE_LIMIT} if the meal already has 10 other files; nothing is written then
+   */
+  public MealView addRecipe(long userId, long householdId, long mealId, RecipeFile file) {
+    households.require(householdId, userId);
+    Meal meal = findOwned(householdId, mealId);
+    RecipeFile clean = MealRules.recipeFile(file);
+    List<MealRecipe> current = mealRecipes.findLinks(householdId, mealId);
+    if (current.stream().noneMatch(link -> link.getId().getFileId().equals(clean.fileId()))) {
+      if (current.size() >= RecipeFile.MAX_PER_MEAL) {
+        throw new InvalidMealException(MealProblem.RECIPE_LIMIT);
+      }
+      mealRecipes.save(new MealRecipe(householdId, mealId, clean, current.size()));
+      bumpVersion(meal);
+      publish(meal);
+    }
+    return viewOf(meal);
+  }
+
+  /**
+   * Removes one recipe file from a meal. The other files keep their order. Removing a file the meal
+   * does not have changes nothing: no version change, no event.
+   *
+   * @param userId the {@code app_user} id of the person removing
+   * @param householdId the household the meal belongs to
+   * @param mealId the meal
+   * @param fileId the Drive file id to unlink
+   * @return the meal after the change
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member of the household
+   * @throws MealNotFoundException if the meal does not exist in this household
+   */
+  public MealView removeRecipe(long userId, long householdId, long mealId, String fileId) {
+    households.require(householdId, userId);
+    Meal meal = findOwned(householdId, mealId);
+    List<MealRecipe> current = mealRecipes.findLinks(householdId, mealId);
+    List<MealRecipe> removed =
+        current.stream().filter(link -> link.getId().getFileId().equals(fileId)).toList();
+    if (!removed.isEmpty()) {
+      mealRecipes.deleteAll(removed);
+      List<MealRecipe> kept = current.stream().filter(link -> !removed.contains(link)).toList();
+      for (int place = 0; place < kept.size(); place++) {
+        kept.get(place).moveTo(place);
+      }
+      bumpVersion(meal);
+      publish(meal);
+    }
+    return viewOf(meal);
+  }
+
+  /**
+   * Brings the stored copies of file names up to date after Drive reported new ones (a file was
+   * renamed in Drive). Only rows whose name really differs are written. This is a background
+   * refresh of a copy, not an edit of the meal: it does not change the meal's {@code version} (a
+   * form opened earlier stays valid) and publishes no {@link MealChanged}.
+   *
+   * <p>Names are never logged; they are household data.
+   *
+   * @param userId the {@code app_user} id of the person (or sync) asking
+   * @param householdId the household
+   * @param namesById the current name per Drive file id; ids no meal uses and blank names are
+   *     ignored
+   * @return how many stored links got a new name (a file on three meals counts three)
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member of the household
+   */
+  public int refreshRecipeNames(long userId, long householdId, Map<String, String> namesById) {
+    households.require(householdId, userId);
+    if (namesById.isEmpty()) {
+      return 0;
+    }
+    int changed = 0;
+    for (MealRecipe link : mealRecipes.findByFiles(householdId, namesById.keySet())) {
+      String fresh = MealRules.recipeName(namesById.get(link.getId().getFileId()));
+      if (fresh != null && !fresh.equals(link.getName())) {
+        link.rename(fresh);
+        changed++;
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Which meals use which recipe files, for the recipe overview of the {@code recipes} module.
+   * Archived meals are included and marked, so the overview can say "only used by an archived
+   * meal".
+   *
+   * @param userId the {@code app_user} id of the person asking
+   * @param householdId the household
+   * @return one entry per file and meal, ordered by meal name; empty when no file is linked
+   * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
+   *     not a member of the household
+   */
+  @Transactional(readOnly = true)
+  public List<RecipeUse> recipeUse(long userId, long householdId) {
+    households.require(householdId, userId);
+    return mealRecipes.findUses(householdId);
+  }
+
   private MealView setArchived(long userId, long householdId, long mealId, boolean archived) {
     households.require(householdId, userId);
     Meal meal = findOwned(householdId, mealId);
@@ -450,7 +600,8 @@ public class MealService {
         MealRules.recipeUrl(details.recipeUrl()),
         MealRules.tags(details.tags()),
         MealRules.occasionTypes(details.occasionTypes()),
-        MealRules.ingredients(details.ingredients()));
+        MealRules.ingredients(details.ingredients()),
+        MealRules.recipes(details.recipes()));
   }
 
   /**
@@ -571,6 +722,72 @@ public class MealService {
     return byMeal;
   }
 
+  /**
+   * Makes the meal carry exactly the wanted recipe files, in the wanted order, the same way as
+   * {@link #attachTags}: only links that were added or dropped are written. A kept file whose place
+   * changed is moved (also a change), and a kept file's stored name is left alone, because the
+   * wanted value of a linked file comes from the meal itself.
+   *
+   * @param wanted the cleaned files in order, or {@code null} to leave the meal's files as they are
+   * @return the files now on the meal and whether any was added, dropped or moved
+   */
+  private Recipes attachRecipes(long householdId, Meal meal, List<RecipeFile> wanted) {
+    List<MealRecipe> current = mealRecipes.findLinks(householdId, meal.getId());
+    if (wanted == null) {
+      return new Recipes(current.stream().map(MealRecipe::toFile).toList(), false);
+    }
+    Map<String, MealRecipe> currentById = new HashMap<>();
+    current.forEach(link -> currentById.put(link.getId().getFileId(), link));
+    Set<String> wantedIds =
+        wanted.stream().map(RecipeFile::fileId).collect(Collectors.toCollection(HashSet::new));
+    List<MealRecipe> dropped =
+        current.stream().filter(link -> !wantedIds.contains(link.getId().getFileId())).toList();
+    mealRecipes.deleteAll(dropped);
+    boolean changed = !dropped.isEmpty();
+    List<MealRecipe> added = new ArrayList<>();
+    for (int place = 0; place < wanted.size(); place++) {
+      MealRecipe existing = currentById.get(wanted.get(place).fileId());
+      if (existing == null) {
+        added.add(new MealRecipe(householdId, meal.getId(), wanted.get(place), place));
+      } else if (existing.getPosition() != place) {
+        existing.moveTo(place);
+        changed = true;
+      }
+    }
+    mealRecipes.saveAll(added);
+    return new Recipes(wanted, changed || !added.isEmpty());
+  }
+
+  /** Every meal's recipe files in the household, grouped by meal, for the search results. */
+  private Map<Long, List<RecipeFile>> recipesByMeal(long householdId) {
+    Map<Long, List<RecipeFile>> byMeal = new HashMap<>();
+    for (MealRecipe link : mealRecipes.findOfHousehold(householdId)) {
+      byMeal.computeIfAbsent(link.getId().getMealId(), id -> new ArrayList<>()).add(link.toFile());
+    }
+    return byMeal;
+  }
+
+  /**
+   * Makes the meal's {@code version} go up at once although no column of the meal changed, because
+   * its recipe files live in another table. A form built from the old version is then refused as
+   * stale.
+   *
+   * <p>The lock mode is {@code PESSIMISTIC_FORCE_INCREMENT} and not {@code
+   * OPTIMISTIC_FORCE_INCREMENT} on purpose: the optimistic one raises the version only when the
+   * transaction commits, so the {@link MealView} this service returns (and the form built from it)
+   * would carry the old version and the person's next save would be refused as stale. The
+   * pessimistic one updates the row now and sets the new version on the entity. It also makes two
+   * people who add a file at the same moment queue up, so the limit of 10 files cannot be overrun.
+   * If someone else changed the meal after it was loaded, it fails with an optimistic-lock
+   * exception. The meal must already be loaded (and found in the household) by the caller.
+   *
+   * <p>Within one transaction the version goes up once: a second request on the same loaded meal
+   * does nothing. Each web request is its own transaction, so each change counts.
+   */
+  private void bumpVersion(Meal meal) {
+    entityManager.lock(meal, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+  }
+
   private void publish(Meal meal) {
     events.publishEvent(new MealChanged(meal.getHouseholdId(), meal.getId()));
   }
@@ -581,14 +798,18 @@ public class MealService {
         meal,
         mealTags.findTagNames(meal.getHouseholdId(), meal.getId()),
         occasionTypesOf(meal),
-        mealIngredients.findIngredientNames(meal.getHouseholdId(), meal.getId()));
+        mealIngredients.findIngredientNames(meal.getHouseholdId(), meal.getId()),
+        mealRecipes.findLinks(meal.getHouseholdId(), meal.getId()).stream()
+            .map(MealRecipe::toFile)
+            .toList());
   }
 
   private static MealView view(
       Meal meal,
       List<String> tagNames,
       List<OccasionType> occasionTypes,
-      List<String> ingredientNames) {
+      List<String> ingredientNames,
+      List<RecipeFile> recipeFiles) {
     return new MealView(
         meal.getId(),
         meal.getName(),
@@ -598,7 +819,8 @@ public class MealService {
         occasionTypes,
         meal.isArchived(),
         meal.getVersion(),
-        ingredientNames);
+        ingredientNames,
+        recipeFiles);
   }
 
   /** The cleaned input of one create or edit. */
@@ -608,5 +830,9 @@ public class MealService {
       String recipeUrl,
       Map<String, String> tags,
       Set<OccasionType> occasionTypes,
-      Map<String, String> ingredients) {}
+      Map<String, String> ingredients,
+      List<RecipeFile> recipes) {}
+
+  /** The recipe files a meal carries after a create or edit, and whether they changed. */
+  private record Recipes(List<RecipeFile> files, boolean changed) {}
 }

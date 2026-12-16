@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import hu.lasterbergamot.mealmagician.catalog.MealDetails;
 import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.MealView;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import jakarta.servlet.http.Cookie;
@@ -21,6 +22,7 @@ import java.time.LocalDate;
 import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -127,6 +129,53 @@ class PlanPagesTest {
     asAnna(get("/plan").param("week", "nonsense"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString(number + ". hét")));
+  }
+
+  @Test
+  void aPlannedMealShowsItsRecipeBookOnlyWhenItHasFiles() throws Exception {
+    MealView none = annasMeal("Rántotta");
+    MealView one = annasMeal("Húsleves");
+    MealView two = annasMeal("Lecsó");
+    meals.addRecipe(
+        anna,
+        annasHome,
+        one.id(),
+        new RecipeFile("file-id-soup0001", "Husleves.pdf", "application/pdf"));
+    meals.addRecipe(
+        anna,
+        annasHome,
+        two.id(),
+        new RecipeFile("file-id-lecso0001", "Lecso.pdf", "application/pdf"));
+    meals.addRecipe(
+        anna,
+        annasHome,
+        two.id(),
+        new RecipeFile("file-id-lecso0002", "Lecso 2.pdf", "application/pdf"));
+    long breakfast =
+        planning.add(anna, annasHome, MONDAY, SlotType.BREAKFAST, none.id(), null).id();
+    long lunch = planning.add(anna, annasHome, MONDAY, SlotType.LUNCH, one.id(), null).id();
+    long dinner = planning.add(anna, annasHome, MONDAY, SlotType.DINNER, two.id(), null).id();
+
+    String page =
+        asAnna(get("/plan").param("week", WEEK))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    // Each planned meal is drawn twice (the phone's day list and the desktop table), and the two
+    // meals with files each have one book icon per copy; the meal without files has none.
+    assertThat(page.split("data-icon=\"book\"", -1)).hasSize(5);
+    assertThat(page)
+        .contains(
+            "href=\"https://drive.google.com/open?id=file-id-soup0001\" target=\"_blank\" rel=\"noopener noreferrer\"")
+        .contains("href=\"/meals/" + two.id() + "#recipes\"")
+        .doesNotContain("/meals/" + none.id() + "#recipes")
+        .contains("href=\"/plan/slots/" + lunch + "\"")
+        .contains("href=\"/plan/slots/" + dinner + "\"")
+        .contains("href=\"/plan/slots/" + breakfast + "\"");
+    // A link may not contain another link: the book sits beside the slot link, never inside it.
+    assertThat(Pattern.compile("<a\\b(?:(?!</a>)[\\s\\S])*<a\\b").matcher(page).find()).isFalse();
   }
 
   @Test

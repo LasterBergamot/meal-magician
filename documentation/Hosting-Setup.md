@@ -242,6 +242,34 @@ Run it locally once to see it work (the app itself, not the eval): `gcloud auth 
 `MM_AI_ENABLED=true AI_PROJECT_ID=<project id> AI_LOCATION=europe-west3 AI_CHAT_MODEL=... AI_EMBEDDING_MODEL=...
 AI_EMBEDDING_LOCATION=europe-west3 AI_PRICE_IN=... AI_PRICE_OUT=...` (see `.env.example`).
 
+## Part 10 (optional, #197 to #206): recipe files from Google Drive
+
+Recipe files from Google Drive (PLAN.md D34) are **off** until you do this. Off, the app needs no
+Drive setup and `release.yml` passes nothing to Cloud Run. There is no key: the Cloud Run runtime
+account `mm-runtime` reads Drive with its own identity, and the app only reads names and other
+metadata, never the content of a file.
+
+1. **Enable the API** (once): `gcloud services enable drive.googleapis.com --project <project id>`.
+2. **Share the recipe folder** in Google Drive with `mm-runtime@<project id>.iam.gserviceaccount.com`
+   as **Viewer**, with "Notify people" unticked. "Anyone with the link" is not needed. No key and no
+   extra IAM role are needed.
+3. **Wait a few minutes** before connecting the folder in the app: Drive needs time to pass a new
+   share on to the files. Until then the folder answers but lists no files, and the app does not
+   keep an empty list for long (one minute), so a refresh a little later shows the files.
+4. **Set the GitHub variable** `RECIPES_ENABLED` to `true` (anything else, or unset, keeps the
+   feature off). `release.yml` then passes `MM_RECIPES_ENABLED=true` and `MM_RECIPES_ACCOUNT` (the
+   address from step 2) to Cloud Run. With the variable `true` and the account missing the app
+   **refuses to start** and the error names it (`ProductionConfigGuard`).
+5. **In the app:** the household owner opens the recipe folder page and pastes the folder's link.
+   Only a folder whose Drive owner is the person connecting is accepted, and each folder can belong
+   to one household only. Members search and link files; the file list is kept in memory for 10
+   minutes (a Refresh button reloads it).
+
+Locally, without Google: start with the `fake-drive` profile (`SPRING_PROFILES_ACTIVE=dev,fake-drive`)
+and connect `fakefolder-alpha`. To use the real Drive on your machine: `gcloud auth
+application-default login`, share the folder with the address your login shows and set
+`MM_RECIPES_ENABLED=true` and `MM_RECIPES_ACCOUNT` (see `.env.example`).
+
 ## When you are done
 
 Tell the agent "setup done" plus the result of part 7 (no values). Nothing else is needed from you
@@ -265,7 +293,7 @@ service account `mm-deployer@$GCP_PROJECT_ID.iam.gserviceaccount.com`), pushes
 `--max-instances 1`, `--memory 1Gi` (512 Mi is tight for a JVM with `MaxRAMPercentage=75`),
 `--cpu-boost`, `--port 8080`, `--allow-unauthenticated` (the app does its own
 sign-in), env vars `SPRING_PROFILES_ACTIVE=prod`, `SPRING_DATASOURCE_URL`, `_USERNAME`,
-`GOOGLE_CLIENT_ID`, `MM_ADMIN_EMAILS`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75`, and
+`GOOGLE_CLIENT_ID`, `MM_ADMIN_EMAILS`, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:TieredStopAtLevel=1` (the same flags as in the Dockerfile), and
 `--set-secrets GOOGLE_CLIENT_SECRET=google-client-secret:latest,SPRING_DATASOURCE_PASSWORD=db-password:latest`.
 It then polls `/actuator/health` (16 tries, 15 s apart: the first request wakes the app and Neon
 and Flyway creates the tables) and runs the smoke test (below). Before building, the workflow checks that the version is
@@ -305,6 +333,33 @@ Run it yourself against any running instance, for example the local image
 (`task smoke -- https://meal-magician-<PROJECT_NUMBER>.europe-west3.run.app`). Exit status 0 means
 every check passed, 1 a check failed, 2 a missing or invalid URL. It cannot check signing in
 with Google (that cannot be automated); the sign-in on a phone stays a manual check.
+
+## Monthly security check
+
+Ubuntu's security updates get into the app only when its image is built, and that happens only for a
+release. So `image-check.yml` (#215) scans the image that is live on the 1st of every month. It uses
+the rules of the CI gate: only problems rated high or critical that have a fix.
+
+- **Nothing found:** nothing happens, and an issue left open from an earlier check is closed.
+- **Something found:** it builds a trial image from `main`, scans that as well, and opens an issue
+  assigned to the repo owner. GitHub sends the e-mail (**Settings → Notifications** on your GitHub
+  account must allow it). The issue says whether a release is enough (**Actions → Release → Run
+  workflow**) or whether a Dependabot pull request has to be merged first. While the issue is open, the
+  next check adds a comment to it. If the trial image cannot be built, you still get the issue; it then
+  asks you to run the check again.
+
+The check never releases anything, and it does not wake the app or the database. The repo is
+public, so the issue and the log only say how many problems there are; the details are in the
+**Security** tab. The log does show the Google Cloud project id, as the log of every release does. It is
+a name, not a password: nobody can sign in with it.
+
+To check now: **Actions → Image check → Run workflow**. With a version, for example `1.0.12`, it tries
+the check on that release instead, and the issue says that it is a trial.
+
+**If the repo is quiet for 60 days, GitHub switches the schedule off.** It does that to every public
+repo, and the workflow does not try to get around it. GitHub usually sends an e-mail about it, and
+**Actions → Image check** shows a banner; press **Enable workflow** there. If the check itself fails,
+GitHub reports the failed run by e-mail too.
 
 ## Scale to zero
 

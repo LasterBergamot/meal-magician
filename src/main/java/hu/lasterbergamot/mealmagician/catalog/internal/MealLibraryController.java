@@ -52,6 +52,7 @@ class MealLibraryController {
    * @param ingredient an ingredient the meals must have
    * @param archived whether archived meals are shown too
    * @param sort {@code name} for alphabetical; anything else is "recent"
+   * @param recipe {@code none} to list only meals without a recipe file; anything else lists all
    * @param request the current request
    * @param response the response, which receives {@code Vary: HX-Request}
    * @param model receives the {@link MealsPage}
@@ -66,10 +67,11 @@ class MealLibraryController {
       @RequestParam(required = false) String ingredient,
       @RequestParam(defaultValue = "false") boolean archived,
       @RequestParam(required = false) String sort,
+      @RequestParam(required = false) String recipe,
       HttpServletRequest request,
       HttpServletResponse response,
       Model model) {
-    MealFilter filter = MealFilter.of(q, tag, ingredient, archived, sort);
+    MealFilter filter = MealFilter.of(q, tag, ingredient, archived, sort, "none".equals(recipe));
     model.addAttribute("page", pages.page(user.userId(), household.id(), filter, ""));
     model.addAttribute("quickSheet", QuickAdd.empty(QuickAdd.SHEET));
     model.addAttribute("quickBar", QuickAdd.empty(QuickAdd.BAR));

@@ -12,6 +12,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import hu.lasterbergamot.mealmagician.catalog.MealService;
 import hu.lasterbergamot.mealmagician.catalog.OccasionType;
+import hu.lasterbergamot.mealmagician.catalog.RecipeFile;
 import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import hu.lasterbergamot.mealmagician.planning.OccasionDetails;
@@ -79,6 +80,8 @@ class PublicSharePagesTest {
     annas = households.create(anna, "Zebra Household").id();
     long cilis = households.create(cili, "Other Household").id();
     long stew = meals.quickAdd(anna, annas, "Goulash stew").id();
+    meals.addRecipe(
+        anna, annas, stew, new RecipeFile("file-id-stew00001", "Stew.pdf", "application/pdf"));
     long soup = meals.quickAdd(anna, annas, "Fish soup").id();
     long odd = meals.quickAdd(anna, annas, "<b>Tricky</b> & co").id();
     long foreign = meals.quickAdd(cili, cilis, "Foreign dish").id();
@@ -129,6 +132,16 @@ class PublicSharePagesTest {
     String body = open(token).getContentAsString();
 
     assertThat(body).doesNotContain("data-slot=\"BREAKFAST\"", "data-slot=\"SNACK\"");
+  }
+
+  @Test
+  void aSharedMealWithARecipeFileNeverLinksToDrive() throws Exception {
+    String body = open(token).getContentAsString();
+
+    assertThat(body)
+        .contains("Goulash stew")
+        .doesNotContain("drive.google.com")
+        .doesNotContain("file-id-stew00001");
   }
 
   @Test
