@@ -15,6 +15,7 @@ import hu.lasterbergamot.mealmagician.household.HouseholdService;
 import hu.lasterbergamot.mealmagician.household.HouseholdTestSupport;
 import hu.lasterbergamot.mealmagician.planning.PlanningService;
 import hu.lasterbergamot.mealmagician.planning.SlotType;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class MealPagesTest {
 
+  @Autowired private EntityManager entityManager;
   @Autowired private MockMvc mvc;
   @Autowired private HouseholdService households;
   @Autowired private MealService meals;
@@ -426,6 +428,40 @@ class MealPagesTest {
         .andExpect(content().string(containsString("Valaki más módosította ezt az ételt")))
         .andExpect(content().string(containsString("My stew")));
     assertThat(meals.find(anna, annasHome, stew.id()).name()).isEqualTo("Stew by Bela");
+  }
+
+  @Test
+  void aSaveWithoutAVersionIsRefusedLikeAStaleOne() throws Exception {
+    MealView stew = add("Stew");
+
+    asAnna(post("/meals/" + stew.id()).param("name", "My stew")).andExpect(status().isConflict());
+
+    assertThat(meals.find(anna, annasHome, stew.id()).name()).isEqualTo("Stew");
+  }
+
+  @Test
+  void aTagOnlySaveMakesAnOlderFormStale() throws Exception {
+    MealView stew = add("Stew");
+    reload();
+    String opened = String.valueOf(stew.version());
+
+    asAnna(
+            post("/meals/" + stew.id())
+                .param("version", opened)
+                .param("name", "Stew")
+                .param("tags", "quick"))
+        .andExpect(status().isSeeOther());
+    reload();
+    asAnna(post("/meals/" + stew.id()).param("version", opened).param("name", "Stew"))
+        .andExpect(status().isConflict());
+
+    assertThat(meals.find(anna, annasHome, stew.id()).tags()).containsExactly("quick");
+  }
+
+  /** Writes everything and forgets it, so the next request starts like one in the running app. */
+  private void reload() {
+    entityManager.flush();
+    entityManager.clear();
   }
 
   // ---- ingredients ----

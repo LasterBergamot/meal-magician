@@ -179,7 +179,8 @@ class MealFormController {
    * @param user the signed-in person
    * @param household the household of the request
    * @param mealId the meal to change
-   * @param version the version the form was opened with
+   * @param version the version the form was opened with; without it the save is refused like one
+   *     from an outdated form, because no meal has version -1
    * @param name the typed name
    * @param notes the typed notes
    * @param tags the typed tags, separated by commas
@@ -198,7 +199,7 @@ class MealFormController {
       @AuthenticationPrincipal SignedInUser user,
       CurrentHousehold household,
       @PathVariable long mealId,
-      @RequestParam(defaultValue = "0") long version,
+      @RequestParam(defaultValue = "-1") long version,
       @RequestParam(defaultValue = "") String name,
       @RequestParam(defaultValue = "") String notes,
       @RequestParam(defaultValue = "") String tags,

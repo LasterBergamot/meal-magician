@@ -371,7 +371,7 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
       the same new tag at once), and the per-IP limiter that is still to come. **Owner:** approve filing
       issues outside this plan (`CLAUDE.md`). *(Approved 2026-12-16.)* What it found, the first group first:
   - [x] #240 one chat history per household
-  - [ ] #241 every meal edit raises the version, and adding a recipe twice is harmless
+  - [x] #241 every meal edit raises the version, and adding a recipe twice is harmless
   - [ ] #238 a follow-up must not overwrite another member's changes to the draft
   - [ ] #239 the spend cap holds for failed, repeated and parallel calls (after #238)
   - [ ] #242 the deploy sign-in accepts only workflows on `main` (Google Cloud: the owner's OK first)
@@ -923,3 +923,4 @@ meal-magician/
 | 2026-12-16 | **Repo audit: the docs match the app again** (6c). The audit of v1.0.33 found no P0 and no household data leak in the code it read. This step corrects the docs: backups are described as planned instead of running, v1.0.0 as released, and D31 to D33 say what is live. The findings become issues next. The owner keeps the backups postponed. | D31, D32, D33, #62, #154 |
 | 2026-12-16 | **New versions of the shared Claude Code skills arrive by themselves** (#254). The skills move from `ai-common` `workflow` 0.1.1 to 0.7.1, with an umbrella audit, `close-out` and two more agents. Dependabot proposes new versions, and `Lint & test` fails while the installed files don't match. A merge that changes only the skills doesn't release the app. | #254 |
 | 2026-12-16 | **Each household has its own chat with the wizard** (#240). Someone in two households carried the conversation from one into the other, and it went to the model again with the next question. The session now keeps one history per household, and "New chat" clears only the current one. | #240 |
+| 2026-12-16 | **No meal edit is overwritten unnoticed** (#241). An edit of only tags, ingredients or occasion types now raises the meal's version too, so an older form is refused. Every change locks the meal first: two changes at once run one after the other, and adding the same recipe file twice leaves one link. | #241 |

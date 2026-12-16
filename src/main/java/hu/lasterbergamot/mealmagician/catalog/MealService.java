@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
@@ -95,7 +96,7 @@ public class MealService {
    * @param events publishes {@link MealChanged}
    * @param clock the application clock, for the creation time
    * @param entityManager the JPA entity manager, used only to raise a meal's version when just its
-   *     recipe files changed
+   *     links (tags, ingredients, occasion types or recipe files) changed
    */
   public MealService(
       MealRepository meals,
@@ -143,12 +144,9 @@ public class MealService {
     households.require(householdId, userId);
     Normalized clean = normalize(details);
     Meal meal = meals.save(new Meal(householdId, clean.name(), clean.notes(), Instant.now(clock)));
-    List<String> tagNames = attachTags(householdId, meal, clean.tags());
-    List<String> ingredientNames = attachIngredients(householdId, meal, clean.ingredients());
-    List<OccasionType> types = attachOccasionTypes(householdId, meal, clean.occasionTypes());
-    Recipes recipes = attachRecipes(householdId, meal, clean.recipes());
+    Links links = attachLinks(householdId, meal, clean);
     publish(meal);
-    return view(meal, tagNames, types, ingredientNames, recipes.files());
+    return view(meal, links);
   }
 
   /**
@@ -175,13 +173,15 @@ public class MealService {
    *
    * <p>The recipe files are different: {@code details.recipes() == null} leaves the meal's files
    * untouched (so a caller that knows nothing about recipes cannot wipe them), while an empty list
-   * removes them all. Adding or removing a file raises the meal's {@code version}, like any other
-   * change, so a form opened earlier is refused as stale.
+   * removes them all.
    *
-   * <p>A concurrent edit of the same meal fails with JPA's optimistic-lock exception when the
-   * change is written, because the meal's {@code version} has moved on. The page turns that into a
-   * "someone else changed this, reload" message. Use {@link #edit(long, long, long, MealDetails,
-   * long)} when the edit starts from a form that was opened earlier.
+   * <p>An edit that changes anything, also when it is only a tag, an ingredient, an occasion type
+   * or a file, raises the meal's {@code version} by one, so a form opened earlier is refused as
+   * stale. An edit that changes nothing leaves the version alone.
+   *
+   * <p>Two edits of the same meal at the same moment run one after the other, and this method lets
+   * the second one win. Use {@link #edit(long, long, long, MealDetails, long)} when the edit starts
+   * from a form that was opened earlier: it refuses the second one.
    *
    * @param userId the {@code app_user} id of the person editing
    * @param householdId the household the meal belongs to
@@ -192,8 +192,6 @@ public class MealService {
    *     not a member of the household
    * @throws MealNotFoundException if the meal does not exist in this household
    * @throws InvalidMealException if a field breaks its rule; nothing is changed then
-   * @throws org.springframework.dao.OptimisticLockingFailureException if someone else changed the
-   *     meal at the same moment
    */
   public MealView edit(long userId, long householdId, long mealId, MealDetails details) {
     return edit(userId, householdId, mealId, details, null);
@@ -201,9 +199,9 @@ public class MealService {
 
   /**
    * Like {@link #edit(long, long, long, MealDetails)}, but refuses the change when the meal is no
-   * longer at the version the form was opened with. The transaction's own lock check only catches
-   * two edits that overlap in time; this catches the usual case, where someone else saved while the
-   * form sat open in a browser tab.
+   * longer at the version the form was opened with: someone else saved while the form sat open in a
+   * browser tab, or at the same moment (the second edit waits for the first one, then finds the
+   * newer version).
    *
    * @param userId the {@code app_user} id of the person editing
    * @param householdId the household the meal belongs to
@@ -217,7 +215,7 @@ public class MealService {
    *     input, so a meal of another household is a 404 whatever was typed)
    * @throws InvalidMealException if a field breaks its rule; nothing is changed then
    * @throws org.springframework.dao.OptimisticLockingFailureException if the meal's version is not
-   *     {@code expectedVersion}, or someone else changed it at the same moment
+   *     {@code expectedVersion}
    */
   public MealView edit(
       long userId, long householdId, long mealId, MealDetails details, long expectedVersion) {
@@ -229,7 +227,7 @@ public class MealService {
     households.require(householdId, userId);
     // Looked up before the input is checked: another household's meal is a 404 even when the form
     // is also invalid, so a stranger learns nothing from the answer.
-    Meal meal = findOwned(householdId, mealId);
+    Meal meal = findOwnedForUpdate(householdId, mealId);
     if (expectedVersion != null && meal.getVersion() != expectedVersion) {
       throw new OptimisticLockingFailureException(
           "Meal " + mealId + " is at version " + meal.getVersion() + ", not " + expectedVersion);
@@ -239,18 +237,15 @@ public class MealService {
         !Objects.equals(meal.getName(), clean.name())
             || !Objects.equals(meal.getNotes(), clean.notes());
     meal.change(clean.name(), clean.notes());
-    List<String> tagNames = attachTags(householdId, meal, clean.tags());
-    List<String> ingredientNames = attachIngredients(householdId, meal, clean.ingredients());
-    List<OccasionType> types = attachOccasionTypes(householdId, meal, clean.occasionTypes());
-    Recipes recipes = attachRecipes(householdId, meal, clean.recipes());
-    if (recipes.changed() && !fieldsChanged) {
+    Links links = attachLinks(householdId, meal, clean);
+    if (links.changed() && !fieldsChanged) {
       // A changed field already makes Hibernate raise the version when the meal is flushed below;
       // raising it here as well would count one edit twice.
       bumpVersion(meal);
     }
     meals.saveAndFlush(meal);
     publish(meal);
-    return view(meal, tagNames, types, ingredientNames, recipes.files());
+    return view(meal, links);
   }
 
   /**
@@ -450,7 +445,8 @@ public class MealService {
 
   /**
    * Adds one recipe file to a meal, after its existing files. Adding a file the meal already has
-   * changes nothing: no new row, no version change, no event.
+   * changes nothing: no new row, no version change, no event. That also holds when two people add
+   * the same file at the same moment: the second one waits for the first and finds the file there.
    *
    * <p>The file must already be checked against the household's Drive folder (see {@code
    * RecipeResolver}); this method checks only its shape. A change raises the meal's {@code version}
@@ -470,7 +466,7 @@ public class MealService {
    */
   public MealView addRecipe(long userId, long householdId, long mealId, RecipeFile file) {
     households.require(householdId, userId);
-    Meal meal = findOwned(householdId, mealId);
+    Meal meal = findOwnedForUpdate(householdId, mealId);
     RecipeFile clean = MealRules.recipeFile(file);
     List<MealRecipe> current = mealRecipes.findLinks(householdId, mealId);
     if (current.stream().noneMatch(link -> link.getId().getFileId().equals(clean.fileId()))) {
@@ -499,7 +495,7 @@ public class MealService {
    */
   public MealView removeRecipe(long userId, long householdId, long mealId, String fileId) {
     households.require(householdId, userId);
-    Meal meal = findOwned(householdId, mealId);
+    Meal meal = findOwnedForUpdate(householdId, mealId);
     List<MealRecipe> current = mealRecipes.findLinks(householdId, mealId);
     List<MealRecipe> removed =
         current.stream().filter(link -> link.getId().getFileId().equals(fileId)).toList();
@@ -566,7 +562,7 @@ public class MealService {
 
   private MealView setArchived(long userId, long householdId, long mealId, boolean archived) {
     households.require(householdId, userId);
-    Meal meal = findOwned(householdId, mealId);
+    Meal meal = findOwnedForUpdate(householdId, mealId);
     if (archived) {
       meal.archive();
     } else {
@@ -577,10 +573,17 @@ public class MealService {
     return viewOf(meal);
   }
 
-  /** The tenant-scoped lookup every change and read goes through. */
+  /** The tenant-scoped lookup every read goes through. */
   private Meal findOwned(long householdId, long mealId) {
     return meals
         .findByIdAndHouseholdId(mealId, householdId)
+        .orElseThrow(() -> new MealNotFoundException(mealId));
+  }
+
+  /** The tenant-scoped lookup every change goes through: it also locks the meal until the end. */
+  private Meal findOwnedForUpdate(long householdId, long mealId) {
+    return meals
+        .findForUpdate(mealId, householdId)
         .orElseThrow(() -> new MealNotFoundException(mealId));
   }
 
@@ -599,13 +602,26 @@ public class MealService {
   }
 
   /**
+   * Makes the meal carry exactly the wanted tags, ingredients, occasion types and recipe files.
+   *
+   * @return everything now linked to the meal, and whether any of it changed
+   */
+  private Links attachLinks(long householdId, Meal meal, Normalized wanted) {
+    return new Links(
+        attachTags(householdId, meal, wanted.tags()),
+        attachIngredients(householdId, meal, wanted.ingredients()),
+        attachOccasionTypes(householdId, meal, wanted.occasionTypes()),
+        attachRecipes(householdId, meal, wanted.recipes()));
+  }
+
+  /**
    * Makes the meal carry exactly the wanted tags. Tags are created for the household when they do
    * not exist yet, and the links are changed by difference: only links that were added or dropped
    * are written, so an unchanged tag keeps its row.
    *
-   * @return the tag names now on the meal, ordered
+   * @return the tag names now on the meal, ordered, and whether a link was added or dropped
    */
-  private List<String> attachTags(long householdId, Meal meal, Map<String, String> wanted) {
+  private Attached<String> attachTags(long householdId, Meal meal, Map<String, String> wanted) {
     List<Tag> wantedTags = new ArrayList<>();
     for (Map.Entry<String, String> entry : wanted.entrySet()) {
       wantedTags.add(names.tag(householdId, entry.getKey(), entry.getValue()));
@@ -621,7 +637,9 @@ public class MealService {
             .filter(tag -> !currentIds.contains(tag.getId()))
             .map(tag -> new MealTag(householdId, meal.getId(), tag.getId()))
             .toList());
-    return wantedTags.stream().map(Tag::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    return new Attached<>(
+        wantedTags.stream().map(Tag::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList(),
+        !wantedIds.equals(currentIds));
   }
 
   /**
@@ -630,9 +648,11 @@ public class MealService {
    * {@link NameWriter}) and only the links that were added or dropped are written. A dropped
    * ingredient stays in the household's list.
    *
-   * @return the ingredient names now on the meal, ordered by their folded key
+   * @return the ingredient names now on the meal, ordered by their folded key, and whether a link
+   *     was added or dropped
    */
-  private List<String> attachIngredients(long householdId, Meal meal, Map<String, String> wanted) {
+  private Attached<String> attachIngredients(
+      long householdId, Meal meal, Map<String, String> wanted) {
     List<Ingredient> wantedIngredients = new ArrayList<>();
     for (Map.Entry<String, String> entry : wanted.entrySet()) {
       wantedIngredients.add(names.ingredient(householdId, entry.getKey(), entry.getValue()));
@@ -651,19 +671,21 @@ public class MealService {
             .filter(ingredient -> !currentIds.contains(ingredient.getId()))
             .map(ingredient -> new MealIngredient(householdId, meal.getId(), ingredient.getId()))
             .toList());
-    return wantedIngredients.stream()
-        .sorted(Comparator.comparing(Ingredient::getNameKey))
-        .map(Ingredient::getName)
-        .toList();
+    return new Attached<>(
+        wantedIngredients.stream()
+            .sorted(Comparator.comparing(Ingredient::getNameKey))
+            .map(Ingredient::getName)
+            .toList(),
+        !wantedIds.equals(currentIds));
   }
 
   /**
    * Makes the meal carry exactly the wanted occasion types, writing only the links that were added
    * or dropped (the same difference approach as {@link #attachTags}).
    *
-   * @return the types now on the meal, in enum order
+   * @return the types now on the meal, in enum order, and whether a link was added or dropped
    */
-  private List<OccasionType> attachOccasionTypes(
+  private Attached<OccasionType> attachOccasionTypes(
       long householdId, Meal meal, Set<OccasionType> wanted) {
     List<MealOccasionType> current = occasionTypes.findLinks(householdId, meal.getId());
     Set<OccasionType> currentTypes =
@@ -675,7 +697,7 @@ public class MealService {
             .filter(type -> !currentTypes.contains(type))
             .map(type -> new MealOccasionType(householdId, meal.getId(), type))
             .toList());
-    return List.copyOf(wanted);
+    return new Attached<>(List.copyOf(wanted), !wanted.equals(currentTypes));
   }
 
   /** The occasion types of one stored meal, in enum order. */
@@ -725,10 +747,10 @@ public class MealService {
    * @param wanted the cleaned files in order, or {@code null} to leave the meal's files as they are
    * @return the files now on the meal and whether any was added, dropped or moved
    */
-  private Recipes attachRecipes(long householdId, Meal meal, List<RecipeFile> wanted) {
+  private Attached<RecipeFile> attachRecipes(long householdId, Meal meal, List<RecipeFile> wanted) {
     List<MealRecipe> current = mealRecipes.findLinks(householdId, meal.getId());
     if (wanted == null) {
-      return new Recipes(current.stream().map(MealRecipe::toFile).toList(), false);
+      return new Attached<>(current.stream().map(MealRecipe::toFile).toList(), false);
     }
     Map<String, MealRecipe> currentById = new HashMap<>();
     current.forEach(link -> currentById.put(link.getId().getFileId(), link));
@@ -749,7 +771,7 @@ public class MealService {
       }
     }
     mealRecipes.saveAll(added);
-    return new Recipes(wanted, changed || !added.isEmpty());
+    return new Attached<>(wanted, changed || !added.isEmpty());
   }
 
   /** Every meal's recipe files in the household, grouped by meal, for the search results. */
@@ -763,17 +785,16 @@ public class MealService {
 
   /**
    * Makes the meal's {@code version} go up at once although no column of the meal changed, because
-   * its recipe files live in another table. A form built from the old version is then refused as
-   * stale.
+   * its tags, ingredients, occasion types and recipe files live in other tables. A form built from
+   * the old version is then refused as stale.
    *
    * <p>The lock mode is {@code PESSIMISTIC_FORCE_INCREMENT} and not {@code
    * OPTIMISTIC_FORCE_INCREMENT} on purpose: the optimistic one raises the version only when the
    * transaction commits, so the {@link MealView} this service returns (and the form built from it)
    * would carry the old version and the person's next save would be refused as stale. The
-   * pessimistic one updates the row now and sets the new version on the entity. It also makes two
-   * people who add a file at the same moment queue up, so the limit of 10 files cannot be overrun.
-   * If someone else changed the meal after it was loaded, it fails with an optimistic-lock
-   * exception. The meal must already be loaded (and found in the household) by the caller.
+   * pessimistic one updates the row now and sets the new version on the entity. The meal must
+   * already be loaded with {@link #findOwnedForUpdate}, which also makes two people who add a file
+   * at the same moment queue up, so the limit of 10 files cannot be overrun.
    *
    * <p>Within one transaction the version goes up once: a second request on the same loaded meal
    * does nothing. Each web request is its own transaction, so each change counts.
@@ -796,6 +817,16 @@ public class MealService {
         mealRecipes.findLinks(meal.getHouseholdId(), meal.getId()).stream()
             .map(MealRecipe::toFile)
             .toList());
+  }
+
+  /** The view of a meal that was just created or edited, from what was linked to it. */
+  private static MealView view(Meal meal, Links links) {
+    return view(
+        meal,
+        links.tags().values(),
+        links.occasionTypes().values(),
+        links.ingredients().values(),
+        links.recipes().values());
   }
 
   private static MealView view(
@@ -825,6 +856,19 @@ public class MealService {
       Map<String, String> ingredients,
       List<RecipeFile> recipes) {}
 
-  /** The recipe files a meal carries after a create or edit, and whether they changed. */
-  private record Recipes(List<RecipeFile> files, boolean changed) {}
+  /** One kind of thing a meal carries after a create or edit, and whether it changed. */
+  private record Attached<T>(List<T> values, boolean changed) {}
+
+  /** Everything a meal carries in other tables after a create or edit. */
+  private record Links(
+      Attached<String> tags,
+      Attached<String> ingredients,
+      Attached<OccasionType> occasionTypes,
+      Attached<RecipeFile> recipes) {
+
+    /** Whether anything was added, dropped or moved; the meal's version has to go up then. */
+    boolean changed() {
+      return Stream.of(tags, ingredients, occasionTypes, recipes).anyMatch(Attached::changed);
+    }
+  }
 }

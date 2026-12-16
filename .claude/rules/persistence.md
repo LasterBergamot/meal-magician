@@ -45,10 +45,13 @@ paths:
   one row per household (the connected Drive folder; `folder_id` is unique across households) and
   is mapped and written only by the `recipes` module. The old web link
   `meal.recipe_url` (V6) was dropped in V18 (#206), a release after the code stopped using it (D13).
-  File ids and names are household data: never log them. **A recipe change raises the meal's
-  `version` although no `meal` column changed**: `MealService.addRecipe`, `removeRecipe` and an
-  `edit` that changes the files call `EntityManager.lock(meal, PESSIMISTIC_FORCE_INCREMENT)`, which
-  updates the version at once. (`OPTIMISTIC_FORCE_INCREMENT` raises it only at commit, so the view
+  File ids and names are household data: never log them. **A change of a meal's links raises the
+  meal's `version` although no `meal` column changed** (#241): an `edit` that changes only tags,
+  ingredients, occasion types or files, and `addRecipe` / `removeRecipe`, call
+  `EntityManager.lock(meal, PESSIMISTIC_FORCE_INCREMENT)`, which updates the version at once.
+  **Every change to a meal first locks its row** with `MealRepository.findForUpdate`, before it reads
+  the links, so two changes at once run one after the other. A new method that changes a meal does
+  the same; reads use `findByIdAndHouseholdId`. (`OPTIMISTIC_FORCE_INCREMENT` raises it only at commit, so the view
   returned by the service would carry the old version and the next save would look stale.) A name
   refresh (`refreshRecipeNames`) does not touch the version.
 - Aggregates that users edit concurrently (`meal`, `meal_slot`, `plan_template`, `occasion`,
