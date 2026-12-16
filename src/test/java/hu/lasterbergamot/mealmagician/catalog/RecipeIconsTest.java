@@ -1,8 +1,7 @@
-package hu.lasterbergamot.mealmagician.catalog.internal;
+package hu.lasterbergamot.mealmagician.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import hu.lasterbergamot.mealmagician.catalog.RecipeKind;
 import hu.lasterbergamot.mealmagician.shared.web.IconName;
 import org.junit.jupiter.api.Test;
 

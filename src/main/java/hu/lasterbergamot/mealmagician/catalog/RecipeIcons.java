@@ -1,12 +1,12 @@
-package hu.lasterbergamot.mealmagician.catalog.internal;
+package hu.lasterbergamot.mealmagician.catalog;
 
-import hu.lasterbergamot.mealmagician.catalog.RecipeKind;
 import hu.lasterbergamot.mealmagician.shared.web.IconName;
 
 /**
- * Picks the icon that stands for a recipe file's kind on the meal page. The choice lives here and
- * not in the template because the template guard ({@code UiGuardTest}) reads a Java block in a
- * template as literal text, and because a test can then check every kind has an icon.
+ * Picks the icon that stands for a recipe file's kind, on the meal page and the recipes page. The
+ * choice lives here and not in the template because the template guard ({@code UiGuardTest}) reads
+ * a Java block in a template as literal text, and because a test can then check every kind has an
+ * icon.
  */
 public final class RecipeIcons {
 

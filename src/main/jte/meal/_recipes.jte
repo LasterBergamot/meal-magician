@@ -1,7 +1,7 @@
 @import java.util.Map
 @import hu.lasterbergamot.mealmagician.catalog.MealView
 @import hu.lasterbergamot.mealmagician.catalog.RecipeFile
-@import hu.lasterbergamot.mealmagician.catalog.internal.RecipeIcons
+@import hu.lasterbergamot.mealmagician.catalog.RecipeIcons
 @import hu.lasterbergamot.mealmagician.shared.web.IconName
 @import hu.lasterbergamot.mealmagician.shared.web.ViewContext
 

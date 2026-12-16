@@ -97,6 +97,18 @@ class RecipesOffTest {
   }
 
   @Test
+  void theMealsPageHasNoMealsRecipesSwitch() throws Exception {
+    String html =
+        mvc.perform(get("/meals").with(signedInAs(user)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html).contains("Ételek").doesNotContain("href=\"/recipes\"");
+  }
+
+  @Test
   void aVisitorWhoIsNotSignedInIsSentToSignIn() throws Exception {
     mvc.perform(get("/recipes/options")).andExpect(status().is3xxRedirection());
   }

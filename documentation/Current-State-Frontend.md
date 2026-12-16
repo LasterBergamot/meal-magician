@@ -142,6 +142,13 @@ behaviour is in [[Current State: Backend]].
   name (`meal.recipes.open` / `meal.recipes.openSeveral`). The printed week and the public share
   page draw no icon and no link (D28). `PlannedMeal` and `MenuLine` carry the files as their last
   component.
+- **Recipes page (#204):** while the recipes feature is on (`ctx.recipes()`, `mm.recipes.enabled`),
+  a **Meals | Recipes switch** (`recipes/_switch.jte`) sits under the heading of the Meals page and
+  of `GET /recipes`. It looks like `ui/_segmented`, but the two segments change pages, so they are
+  plain links in a `nav` with `aria-current="page"`, not a tablist. The recipes page is not a
+  navigation destination (a sixth tab does not fit on a phone): `NavDestination.matching` maps
+  `/recipes` to Meals, so the Meals tab stays lit. With the feature off there is no switch and
+  `/recipes` is a 404. See "Recipes page" below.
 - **Recipe files on the form and the meal page (#203):** while the recipes feature is on
   (`ctx.recipes()`), the form has a recipe picker right under the name (`ui/_combobox` with
   `allowNew = false` and `include = "#meal-name"`, field `recipes`). Opening it suggests the files
@@ -203,6 +210,37 @@ behaviour is in [[Current State: Backend]].
   fragments, the form, the tenant cases), `MealPageModelsTest` covers the page models, and the
   browser test `MealPagesE2ETest` adds, finds, edits, archives and restores a meal at phone and
   desktop size.
+
+## Recipes page (#204)
+
+`GET /recipes` lists the files of the household's connected Google Drive folder (#199) with the
+meals that use them. `RecipesController`, `RecipesPageFactory`, `RecipesPage`, `RecipeRow` and
+`RecipeFilter` are in `recipes/internal`; the templates are `recipes/page.jte`, `_list.jte`, `_row.jte`
+and `_switch.jte`. The route is registered in `TenantEndpoints` (every member, no owner-only part).
+Every member sees the names of all files in the folder; the meals are the current household's only.
+
+- **The list.** Each file is a card: the icon of its kind (`RecipeKind`: text and PDF, table, picture,
+  book for anything else), its name (a link that opens the file in Drive in a new tab,
+  `rel="noopener noreferrer"`; the address is built by `RecipeFile.href()`), the subfolder it sits in,
+  and the meals that use it (links to their pages; an archived meal is marked "archived"), or a
+  gold "Not linked to any meal yet" badge. **Make a meal** links to `/meals/new?recipe=<id>` (the
+  form of #203 fills in the name and links the file). With no search text the files are in
+  Hungarian name order; with text they are ranked as in the recipe picker (names first, then files
+  Google found by their text, marked "found in the file's text"), at most 100.
+- **Not linked yet** is a chip (`ui/_chip`) that keeps only the files no meal uses. A file used only
+  by an archived meal counts as linked. The state is in the URL (`/recipes?q=leves&unlinked=true`,
+  `RecipeFilter`), so a reload, Back and a shared link show the same list. The search box and the
+  chip swap only `#recipes-results` (`_list.jte`, the same markup as the page; `Htmx.view`).
+- **The join** is done in memory, once per request, in `RecipesPageFactory`: the files come from
+  `RecipeService` (`status`, `list` or `search`), the uses from `MealService.recipeUse`.
+- **Empty states** (`ui/_empty`): no folder (the owner is told to connect one on the Household page,
+  with a button there; a member is told to ask the owner), an empty folder, "every file has a
+  meal" (the chip with nothing left) and "no match" (with a clear-filters button).
+- **When Drive does not answer** the page never turns that into "nothing found": with an older list
+  it shows that list under a warning; without one, a danger alert. A failed search inside the
+  files keeps the name matches under a warning. A folder cut at its limit shows an info alert.
+- **Sizes.** Cards are one column on a phone, two from `md` and three from `xl`. The name wraps
+  rather than being cut, and the links and buttons are at least 44 px tall.
 
 ## Week view (Phase 3, #97)
 
@@ -575,7 +613,8 @@ Every signed-in page is drawn inside the shell (`layout/_shell.jte`; `base.jte` 
   icon), is listed only while `mm.ai.enabled` is on: `visible(ctx.assistant())` gets the setting from
   `ViewContext`, never from a static. A destination whose page is not built yet is left out the same
   way (a flag on the enum). `NavDestination.matching` picks the current tab from the request path, so
-  `/households/members` highlights Household and `/` highlights no tab.
+  `/households/members` highlights Household and `/` highlights no tab. `/recipes` (#204) is not a
+  destination: it highlights Meals, and the Meals | Recipes switch moves between the two.
 - **The household switcher** (`layout/_household_switcher.jte`) is in both shells. Its button opens
   a `ui/_sheet` (a bottom sheet on a phone, a centred dialog on a desktop) that lists **only the
   person's own households**, built from their memberships (`household.internal.HouseholdNavBean`).
