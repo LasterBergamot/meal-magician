@@ -489,7 +489,7 @@ switches it on, so each merge can release safely.
 - [x] Recipes page: browse, "Not linked yet", make a meal from a recipe (#204, PR #227)
 - [x] **Owner:** share the real folder with the app's account and connect it *(2026-12-16: connected; search, linking,
       making a meal and opening a recipe all work)*
-- [x] Remove the web-link field, docs close-out (#205, PR #PRNUM)
+- [x] Remove the web-link field, docs close-out (#205, PR #230)
 - [ ] The assistant searches the recipe folder and uses its recipes in weekly plans (#229, owner's wish of 2026-12-16)
 - [ ] Drop `meal.recipe_url` (V17, or the next free number) and the owner's phone checks (#206)
 
@@ -893,5 +893,5 @@ meal-magician/
 | 2026-12-16 | **Recipe picker** (#203, PR #225, v1.0.23). On the meal form and the meal page, with a flag on files that left the folder. Fixed on the way: on a phone the tab bar could come back over the Save button during the tap and take it. | #203, #225 |
 | 2026-12-16 | **Recipes page** (#204, PR #227, v1.0.25). Browse and search the folder, "Not linked yet", make a meal from a file; reached from a Meals \| Recipes switch, because the phone's tab bar is full. | #204, #227 |
 | 2026-12-16 | **Recipes switched on** (v1.0.26, owner approved). `RECIPES_ENABLED=true`; the live app is healthy and the recipe pages answer. Next: the owner connects the real folder and tries it on a phone; #205 waits for that. The grouped library update #222 (Spring Boot 4.2, google-auth 1.60) waits too, because no automated test reaches the real Drive. | D34, #205, #222 |
-| 2026-12-16 | **The web-link field is gone** (#205, PR #PRNUM). Meals link to files in the recipe folder only. The owner never used a web link, so nothing was lost; the empty column stays until #206, because the previous version still runs while a new one starts (D13). New wiki page `Recipes.md` for the people who use the app. | D13, D34, #205, #PRNUM |
+| 2026-12-16 | **The web-link field is gone** (#205, PR #230). Meals link to files in the recipe folder only. The owner never used a web link, so nothing was lost; the empty column stays until #206, because the previous version still runs while a new one starts (D13). New wiki page `Recipes.md` for the people who use the app. | D13, D34, #205, #230 |
 | 2026-12-16 | **Planned: the assistant and the recipe folder** (#229). The owner asked for recommendations and weekly plans from the folder; until now the assistant saw only the files linked to a meal. D32 amended. | D32, D34, #229 |
