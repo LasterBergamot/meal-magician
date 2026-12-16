@@ -7,12 +7,10 @@
 
 @param ViewContext ctx
 @param MealView meal
-<%-- One meal: notes, recipe link, tags, ingredients, the occasions it suits, its recipe files (the
-     card with id="recipes", meal/_recipes, shown while the recipes feature is on or the meal still
-     has files), and the actions edit, archive (behind a confirm dialog) and restore. The recipe link is always http or https (checked when
-     the meal is saved) and opens with rel="noopener noreferrer", so the other site cannot reach
-     back into this tab. Archive and restore are htmx posts (the CSRF header comes from the meta
-     tag) that redirect. --%>
+<%-- One meal: notes, tags, ingredients, the occasions it suits, its recipe files (the card
+     with id="recipes", meal/_recipes, shown while the recipes feature is on or the meal still has
+     files), and the actions edit, archive (behind a confirm dialog) and restore. Archive and restore
+     are htmx posts (the CSRF header comes from the meta tag) that redirect. --%>
 @template.layout.base(ctx = ctx, title = meal.name(), content = @`
   <section class="flex flex-col gap-6">
     <div>
@@ -38,16 +36,6 @@
         <div>
           <dt class="text-sm font-extrabold text-ink">${ctx.t("meal.detail.notes")}</dt>
           <dd class="mt-1 whitespace-pre-line break-words text-ink">@if(meal.notes() != null)${meal.notes()}@else<span class="text-ink-muted">${ctx.t("meal.detail.none")}</span>@endif</dd>
-        </div>
-        <div>
-          <dt class="text-sm font-extrabold text-ink">${ctx.t("meal.detail.recipe")}</dt>
-          <dd class="mt-1 break-all">
-            @if(meal.recipeUrl() != null)
-              <a href="${meal.recipeUrl()}" rel="noopener noreferrer" target="_blank" class="font-bold text-brand underline hover:text-brand-hover">${meal.recipeUrl()}</a>
-            @else
-              <span class="text-ink-muted">${ctx.t("meal.detail.none")}</span>
-            @endif
-          </dd>
         </div>
         <div>
           <dt class="text-sm font-extrabold text-ink">${ctx.t("meal.detail.tags")}</dt>

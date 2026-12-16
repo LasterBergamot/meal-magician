@@ -54,10 +54,6 @@
     @endif
   </div>
 
-  @template.ui._field(id = "meal-recipe", name = "recipeUrl", label = ctx.t("meal.form.recipe"), type = "text", value = page.form().recipeUrl(), hint = ctx.t("meal.form.recipe.hint"),
-    error = page.error("recipeUrl") == null ? null : ctx.t(page.error("recipeUrl")), required = false, disabled = false,
-    attrs = Map.of("maxlength", "2000", "autocomplete", "off", "inputmode", "url"))
-
   @template.ui._suggest_field(id = "meal-tags", name = "tags", label = ctx.t("meal.form.tags"), hint = ctx.t("meal.form.tags.hint"), value = page.form().tags(),
     error = page.error("tags") == null ? null : ctx.t(page.error("tags")), searchUrl = "/meals/tags", listLabel = ctx.t("meal.form.tags.suggestions"))
 

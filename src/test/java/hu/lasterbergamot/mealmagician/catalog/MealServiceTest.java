@@ -51,12 +51,12 @@ class MealServiceTest {
     belasHome = households.create(bela, "Belas").id();
   }
 
-  private MealDetails details(String name, String notes, String url, String... tags) {
-    return new MealDetails(name, notes, url, List.of(tags));
+  private MealDetails details(String name, String notes, String... tags) {
+    return new MealDetails(name, notes, List.of(tags));
   }
 
   private MealView addWithTags(String name, String... tags) {
-    return meals.create(anna, annasHome, details(name, null, null, tags));
+    return meals.create(anna, annasHome, details(name, null, tags));
   }
 
   @Test
@@ -66,28 +66,21 @@ class MealServiceTest {
         meals.create(
             anna,
             annasHome,
-            details(
-                "  Lentil stew ",
-                " Red lentils, 20 min ",
-                "https://example.com/stew",
-                "Vegan",
-                "quick soup"));
+            details("  Lentil stew ", " Red lentils, 20 min ", "Vegan", "quick soup"));
 
     assertThat(created.name()).isEqualTo("Lentil stew");
     assertThat(created.notes()).isEqualTo("Red lentils, 20 min");
-    assertThat(created.recipeUrl()).isEqualTo("https://example.com/stew");
     assertThat(created.tags()).containsExactly("quick soup", "Vegan");
     assertThat(created.archived()).isFalse();
     assertThat(created.version()).isZero();
   }
 
   @Test
-  void blankNotesLinkAndTagsAreStoredAsNothing() {
+  void blankNotesAndTagsAreStoredAsNothing() {
 
-    MealView created = meals.create(anna, annasHome, new MealDetails("Toast", "  ", "", null));
+    MealView created = meals.create(anna, annasHome, new MealDetails("Toast", "  ", null));
 
     assertThat(created.notes()).isNull();
-    assertThat(created.recipeUrl()).isNull();
     assertThat(created.tags()).isEmpty();
   }
 
@@ -98,7 +91,6 @@ class MealServiceTest {
 
     assertThat(added.name()).isEqualTo("Lentil soup");
     assertThat(added.notes()).isNull();
-    assertThat(added.recipeUrl()).isNull();
     assertThat(added.tags()).isEmpty();
   }
 
@@ -114,12 +106,11 @@ class MealServiceTest {
   @Test
   void aRefusedMealLeavesNoTagOrMealBehind() {
 
-    assertThatThrownBy(() ->
-            meals.create(
-                anna, annasHome, details("Soup", null, "javascript:alert(1)", "Brand new tag")))
+    assertThatThrownBy(
+            () -> meals.create(anna, annasHome, details("Soup", "x".repeat(2001), "Brand new tag")))
         .isInstanceOf(InvalidMealException.class)
         .extracting(e -> ((InvalidMealException) e).problem())
-        .isEqualTo(MealProblem.RECIPE_URL_INVALID);
+        .isEqualTo(MealProblem.NOTES_TOO_LONG);
     assertThat(countRows("tag", annasHome)).isZero();
     assertThat(countRows("meal", annasHome)).isZero();
   }
@@ -130,14 +121,10 @@ class MealServiceTest {
 
     MealView edited =
         meals.edit(
-            anna,
-            annasHome,
-            original.id(),
-            details("Lentil stew", "Smoky", "https://example.com/x", "Soup", "quick"));
+            anna, annasHome, original.id(), details("Lentil stew", "Smoky", "Soup", "quick"));
 
     assertThat(edited.name()).isEqualTo("Lentil stew");
     assertThat(edited.notes()).isEqualTo("Smoky");
-    assertThat(edited.recipeUrl()).isEqualTo("https://example.com/x");
     assertThat(edited.tags()).containsExactly("quick", "soup");
     assertThat(meals.find(anna, annasHome, original.id()).tags()).containsExactly("quick", "soup");
     assertThat(linkCount(original.id())).isEqualTo(2);
@@ -147,7 +134,7 @@ class MealServiceTest {
   void editWithoutTagsRemovesEveryTag() {
     MealView original = addWithTags("Stew", "vegan");
 
-    MealView edited = meals.edit(anna, annasHome, original.id(), details("Stew", null, null));
+    MealView edited = meals.edit(anna, annasHome, original.id(), details("Stew", null));
 
     assertThat(edited.tags()).isEmpty();
     assertThat(linkCount(original.id())).isZero();
@@ -158,7 +145,7 @@ class MealServiceTest {
   void editingBumpsTheVersion() {
     MealView original = addWithTags("Stew");
 
-    MealView edited = meals.edit(anna, annasHome, original.id(), details("Stew 2", null, null));
+    MealView edited = meals.edit(anna, annasHome, original.id(), details("Stew 2", null));
 
     assertThat(edited.version()).isEqualTo(original.version() + 1);
   }
@@ -168,7 +155,7 @@ class MealServiceTest {
     MealView original = addWithTags("Stew", "vegan");
 
     assertThatThrownBy(
-            () -> meals.edit(anna, annasHome, original.id(), details("  ", null, null, "soup")))
+            () -> meals.edit(anna, annasHome, original.id(), details("  ", null, "soup")))
         .isInstanceOf(InvalidMealException.class);
 
     MealView unchanged = meals.find(anna, annasHome, original.id());
@@ -272,7 +259,7 @@ class MealServiceTest {
   void tagNamesListOnlyTagsInUseInOrder() {
     addWithTags("Stew", "Vegan", "quick");
     MealView pasta = addWithTags("Pasta", "unused-soon");
-    meals.edit(anna, annasHome, pasta.id(), details("Pasta", null, null));
+    meals.edit(anna, annasHome, pasta.id(), details("Pasta", null));
 
     assertThat(meals.tagNames(anna, annasHome)).containsExactly("quick", "Vegan");
   }
@@ -280,8 +267,7 @@ class MealServiceTest {
   @Test
   void tagsBelongToOneHouseholdEvenWhenTheSpellingIsTheSame() {
     addWithTags("Stew", "Vegan");
-    long belasStew =
-        meals.create(bela, belasHome, details("Bela's stew", null, null, "vegan")).id();
+    long belasStew = meals.create(bela, belasHome, details("Bela's stew", null, "vegan")).id();
 
     assertThat(meals.tagNames(anna, annasHome)).containsExactly("Vegan");
     assertThat(meals.tagNames(bela, belasHome)).containsExactly("vegan");
@@ -338,7 +324,7 @@ class MealServiceTest {
   void tagSuggestionsSkipTagsNoMealCarriesAnyMore() {
     addWithTags("Stew", "vegan");
     MealView pasta = addWithTags("Pasta", "left-behind");
-    meals.edit(anna, annasHome, pasta.id(), details("Pasta", null, null));
+    meals.edit(anna, annasHome, pasta.id(), details("Pasta", null));
 
     assertThat(meals.tagSuggestions(anna, annasHome, "")).containsExactly("vegan");
   }
@@ -346,8 +332,8 @@ class MealServiceTest {
   @Test
   void tagSuggestionsNeverShowAnotherHouseholdsTagsOrCounts() {
     addWithTags("Stew", "vegan");
-    meals.create(bela, belasHome, details("Bela's pie", null, null, "vegan", "secret"));
-    meals.create(bela, belasHome, details("Bela's tart", null, null, "vegan", "secret"));
+    meals.create(bela, belasHome, details("Bela's pie", null, "vegan", "secret"));
+    meals.create(bela, belasHome, details("Bela's tart", null, "vegan", "secret"));
 
     assertThat(meals.tagSuggestions(anna, annasHome, "")).containsExactly("vegan");
     assertThat(meals.tagSuggestions(anna, annasHome, "secret")).isEmpty();
@@ -367,7 +353,7 @@ class MealServiceTest {
     memberships.save(new Membership(annasHome, bela, HouseholdRole.MEMBER, Instant.now()));
 
     MealView added = meals.quickAdd(bela, annasHome, "Pancakes");
-    MealView edited = meals.edit(bela, annasHome, added.id(), details("Pancakes", null, null));
+    MealView edited = meals.edit(bela, annasHome, added.id(), details("Pancakes", null));
 
     assertThat(edited.name()).isEqualTo("Pancakes");
     assertThat(meals.find(anna, annasHome, added.id()).name()).isEqualTo("Pancakes");
@@ -377,11 +363,11 @@ class MealServiceTest {
   void aStrangerGetsNotFoundFromEveryMethod() {
     MealView stew = addWithTags("Stew");
 
-    assertThatThrownBy(() -> meals.create(bela, annasHome, details("x", null, null)))
+    assertThatThrownBy(() -> meals.create(bela, annasHome, details("x", null)))
         .isInstanceOf(HouseholdNotFoundException.class);
     assertThatThrownBy(() -> meals.quickAdd(bela, annasHome, "x"))
         .isInstanceOf(HouseholdNotFoundException.class);
-    assertThatThrownBy(() -> meals.edit(bela, annasHome, stew.id(), details("x", null, null)))
+    assertThatThrownBy(() -> meals.edit(bela, annasHome, stew.id(), details("x", null)))
         .isInstanceOf(HouseholdNotFoundException.class);
     assertThatThrownBy(() -> meals.archive(bela, annasHome, stew.id()))
         .isInstanceOf(HouseholdNotFoundException.class);
@@ -401,8 +387,7 @@ class MealServiceTest {
 
     assertThatThrownBy(() -> meals.find(bela, belasHome, annasStew.id()))
         .isInstanceOf(MealNotFoundException.class);
-    assertThatThrownBy(
-            () -> meals.edit(bela, belasHome, annasStew.id(), details("Hijacked", null, null)))
+    assertThatThrownBy(() -> meals.edit(bela, belasHome, annasStew.id(), details("Hijacked", null)))
         .isInstanceOf(MealNotFoundException.class);
     assertThatThrownBy(() -> meals.archive(bela, belasHome, annasStew.id()))
         .isInstanceOf(MealNotFoundException.class);
@@ -416,7 +401,7 @@ class MealServiceTest {
   @Test
   void aSearchNeverShowsAnotherHouseholdsMeals() {
     addWithTags("Stew");
-    meals.create(bela, belasHome, details("Bela's pie", null, null));
+    meals.create(bela, belasHome, details("Bela's pie", null));
 
     assertThat(names(meals.search(bela, belasHome, new MealSearch(null, null, false))))
         .containsExactly("Bela's pie");
@@ -434,7 +419,7 @@ class MealServiceTest {
     assertThat(afterCreate).isEqualTo(1);
     assertThat(events.stream(MealChanged.class).count()).isEqualTo(afterCreate);
 
-    meals.edit(anna, annasHome, stew.id(), details("Stew", null, null));
+    meals.edit(anna, annasHome, stew.id(), details("Stew", null));
     meals.archive(anna, annasHome, stew.id());
     meals.restore(anna, annasHome, stew.id());
     meals.quickAdd(anna, annasHome, "Pasta");
@@ -447,7 +432,7 @@ class MealServiceTest {
   @Test
   void theDatabaseRefusesATagLinkAcrossHouseholds() {
     MealView annasStew = addWithTags("Stew");
-    meals.create(bela, belasHome, details("Pie", null, null, "dessert"));
+    meals.create(bela, belasHome, details("Pie", null, "dessert"));
     long belasTag = tagIdOf(belasHome, "dessert");
 
     // A link that says "Anna's household" but points at Bela's tag: the composite foreign key
@@ -470,7 +455,6 @@ class MealServiceTest {
             new MealDetails(
                 "Cake",
                 null,
-                null,
                 List.of(),
                 List.of(OccasionType.PARTY, OccasionType.BIRTHDAY, OccasionType.PARTY)));
 
@@ -484,7 +468,7 @@ class MealServiceTest {
             annasHome,
             cake.id(),
             new MealDetails(
-                "Cake", null, null, List.of(), List.of(OccasionType.PARTY, OccasionType.HOLIDAY)));
+                "Cake", null, List.of(), List.of(OccasionType.PARTY, OccasionType.HOLIDAY)));
 
     assertThat(edited.occasionTypes()).containsExactly(OccasionType.HOLIDAY, OccasionType.PARTY);
     assertThat(
@@ -498,9 +482,7 @@ class MealServiceTest {
   @Test
   void searchResultsCarryTheOccasionTypesOfEachMeal() {
     meals.create(
-        anna,
-        annasHome,
-        new MealDetails("Roast", null, null, List.of(), List.of(OccasionType.HOLIDAY)));
+        anna, annasHome, new MealDetails("Roast", null, List.of(), List.of(OccasionType.HOLIDAY)));
     meals.quickAdd(anna, annasHome, "Toast");
 
     List<MealView> found = meals.search(anna, annasHome, new MealSearch(null, null, false));
@@ -518,7 +500,7 @@ class MealServiceTest {
         meals.create(
             anna,
             annasHome,
-            new MealDetails("Cake", null, null, List.of(), List.of(OccasionType.BIRTHDAY)));
+            new MealDetails("Cake", null, List.of(), List.of(OccasionType.BIRTHDAY)));
 
     assertThat(meals.archive(anna, annasHome, cake.id()).occasionTypes())
         .containsExactly(OccasionType.BIRTHDAY);
@@ -552,10 +534,10 @@ class MealServiceTest {
   void anEditFromAnOutdatedFormIsRefusedAndChangesNothing() {
     MealView stew = addWithTags("Stew");
     MealView first =
-        meals.edit(anna, annasHome, stew.id(), details("Stew 2", null, null), stew.version());
+        meals.edit(anna, annasHome, stew.id(), details("Stew 2", null), stew.version());
 
-    assertThatThrownBy(() ->
-            meals.edit(anna, annasHome, stew.id(), details("Stew 3", null, null), stew.version()))
+    assertThatThrownBy(
+            () -> meals.edit(anna, annasHome, stew.id(), details("Stew 3", null), stew.version()))
         .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
     assertThat(meals.find(anna, annasHome, stew.id()).name()).isEqualTo("Stew 2");
     assertThat(first.version()).isGreaterThan(stew.version());
@@ -566,7 +548,7 @@ class MealServiceTest {
     MealView stew = addWithTags("Stew");
 
     MealView edited =
-        meals.edit(anna, annasHome, stew.id(), details("Stew 2", null, null), stew.version());
+        meals.edit(anna, annasHome, stew.id(), details("Stew 2", null), stew.version());
 
     assertThat(edited.name()).isEqualTo("Stew 2");
   }
@@ -575,8 +557,7 @@ class MealServiceTest {
   void anotherHouseholdsMealIsNotFoundEvenWhenTheEditIsAlsoInvalid() {
     MealView annasStew = addWithTags("Stew");
 
-    assertThatThrownBy(
-            () -> meals.edit(bela, belasHome, annasStew.id(), details("  ", null, null), 0))
+    assertThatThrownBy(() -> meals.edit(bela, belasHome, annasStew.id(), details("  ", null), 0))
         .isInstanceOf(MealNotFoundException.class);
   }
 

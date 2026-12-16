@@ -26,7 +26,7 @@ import org.springframework.beans.factory.ObjectProvider;
 class MealPageModelsTest {
 
   private static MealView meal(long id, String name) {
-    return new MealView(id, name, null, null, List.of(), List.of(), false, 0, List.of(), List.of());
+    return new MealView(id, name, null, List.of(), List.of(), false, 0, List.of(), List.of());
   }
 
   // ---- MealFilter ----
@@ -100,7 +100,6 @@ class MealPageModelsTest {
         new MealView(
             1,
             "a",
-            null,
             null,
             List.of(),
             List.of(),
@@ -224,7 +223,7 @@ class MealPageModelsTest {
 
   private static MealView withIngredients(long id, String... ingredients) {
     return new MealView(
-        id, "m" + id, null, null, List.of(), List.of(), false, 0, List.of(ingredients), List.of());
+        id, "m" + id, null, List.of(), List.of(), false, 0, List.of(ingredients), List.of());
   }
 
   // ---- MealFilter and ingredients ----
@@ -277,7 +276,6 @@ class MealPageModelsTest {
             7,
             "Cake",
             "n",
-            "https://x.test",
             List.of("a", "b"),
             List.of(OccasionType.PARTY),
             false,
@@ -296,17 +294,16 @@ class MealPageModelsTest {
   }
 
   @Test
-  void missingNotesAndLinkBecomeEmptyTexts() {
+  void missingNotesBecomeAnEmptyText() {
     MealForm form = MealForm.of(meal(1, "Toast"));
 
     assertThat(form.notes()).isEmpty();
-    assertThat(form.recipeUrl()).isEmpty();
   }
 
   @Test
   void theTypedTagsAreSplitAtCommasAndBlankPiecesDropped() {
     MealForm form =
-        new MealForm(null, 0, "x", "", "", " a , ,b,, ", java.util.Set.of(), List.of(), null);
+        new MealForm(null, 0, "x", "", " a , ,b,, ", java.util.Set.of(), List.of(), null);
 
     assertThat(form.details().tags()).containsExactly("a", "b");
     assertThat(MealForm.blank().editing()).isFalse();
@@ -320,7 +317,7 @@ class MealPageModelsTest {
         .containsExactly("Salt, coarse", "Egg");
     assertThat(MealForm.namesOf(null)).isEmpty();
     MealForm form =
-        new MealForm(null, 0, "x", "", "", "", java.util.Set.of(), List.of("Salt, coarse"), null);
+        new MealForm(null, 0, "x", "", "", java.util.Set.of(), List.of("Salt, coarse"), null);
     assertThat(form.details().ingredients()).containsExactly("Salt, coarse");
   }
 
@@ -333,7 +330,6 @@ class MealPageModelsTest {
     assertThat(rejection(form, MealProblem.NAME_REQUIRED).error("name")).isNotNull();
     assertThat(rejection(form, MealProblem.NAME_TOO_LONG).error("name")).isNotNull();
     assertThat(rejection(form, MealProblem.NOTES_TOO_LONG).error("notes")).isNotNull();
-    assertThat(rejection(form, MealProblem.RECIPE_URL_INVALID).error("recipeUrl")).isNotNull();
     assertThat(rejection(form, MealProblem.TAG_INVALID).error("tags")).isNotNull();
     assertThat(rejection(form, MealProblem.TAG_INVALID).error("name")).isNull();
     assertThat(rejection(form, MealProblem.INGREDIENT_INVALID).error("ingredients")).isNotNull();

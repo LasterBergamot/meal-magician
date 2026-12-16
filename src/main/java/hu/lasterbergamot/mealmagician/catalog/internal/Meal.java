@@ -13,9 +13,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * A meal in a household's library: something the household cooks and plans, with optional notes and
- * a recipe link. The tags are not a JPA relation here; they are rows of {@link MealTag}, so the tag
- * links can be replaced without loading and rewriting the meal.
+ * A meal in a household's library: something the household cooks and plans, with optional notes.
+ * Its recipe files are rows of {@link MealRecipe}. The tags are not a JPA relation here; they are
+ * rows of {@link MealTag}, so the tag links can be replaced without loading and rewriting the meal.
+ *
+ * <p>The table still has the column of the old web-link field (V6). Nothing reads or writes it
+ * since #205; it goes away one release later (#206), because the previous version of the app still
+ * runs while a new one starts (D13).
  *
  * <p>{@code version} makes two people editing the same meal at once a visible conflict instead of a
  * silently lost edit.
@@ -38,9 +42,6 @@ public class Meal {
 
   private String notes;
 
-  @Column(name = "recipe_url")
-  private String recipeUrl;
-
   @Column(nullable = false)
   private boolean archived;
 
@@ -55,28 +56,24 @@ public class Meal {
    * @param householdId the household that owns it
    * @param name the already validated name
    * @param notes the validated notes, or {@code null} for none
-   * @param recipeUrl the validated link, or {@code null} for none
    * @param createdAt when it was added
    */
-  public Meal(long householdId, String name, String notes, String recipeUrl, Instant createdAt) {
+  public Meal(long householdId, String name, String notes, Instant createdAt) {
     this.householdId = householdId;
     this.name = name;
     this.notes = notes;
-    this.recipeUrl = recipeUrl;
     this.createdAt = createdAt;
   }
 
   /**
-   * Replaces the name, notes and recipe link. The tags are changed separately, by the service.
+   * Replaces the name and notes. The tags are changed separately, by the service.
    *
    * @param newName the already validated name
    * @param newNotes the validated notes, or {@code null} for none
-   * @param newRecipeUrl the validated link, or {@code null} for none
    */
-  public void change(String newName, String newNotes, String newRecipeUrl) {
+  public void change(String newName, String newNotes) {
     this.name = newName;
     this.notes = newNotes;
-    this.recipeUrl = newRecipeUrl;
   }
 
   /** Takes the meal out of the default library. Its history stays intact. */

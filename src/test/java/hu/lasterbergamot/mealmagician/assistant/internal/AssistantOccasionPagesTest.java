@@ -118,7 +118,7 @@ class AssistantOccasionPagesTest {
   }
 
   private MealView meal(long user, long home, String name) {
-    return meals.create(user, home, new MealDetails(name, null, null, List.of()));
+    return meals.create(user, home, new MealDetails(name, null, List.of()));
   }
 
   private ResultActions as(long user, MockHttpServletRequestBuilder request) throws Exception {

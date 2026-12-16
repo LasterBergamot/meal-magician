@@ -77,7 +77,7 @@ class PlanPagesTest {
   }
 
   private MealView annasMeal(String name) {
-    return meals.create(anna, annasHome, new MealDetails(name, null, null, List.of()));
+    return meals.create(anna, annasHome, new MealDetails(name, null, List.of()));
   }
 
   @Test
@@ -298,7 +298,7 @@ class PlanPagesTest {
   @Test
   void anotherHouseholdsPlanNeverShows() throws Exception {
     MealView secret =
-        meals.create(bela, belasHome, new MealDetails("Belas titok", null, null, List.of()));
+        meals.create(bela, belasHome, new MealDetails("Belas titok", null, List.of()));
     planning.add(bela, belasHome, MONDAY, SlotType.DINNER, secret.id(), "csak Bela");
 
     asAnna(get("/plan").param("week", WEEK))

@@ -247,7 +247,7 @@ AI_EMBEDDING_LOCATION=europe-west3 AI_PRICE_IN=... AI_PRICE_OUT=...` (see `.env.
 Recipe files from Google Drive (PLAN.md D34) are **off** until you do this. Off, the app needs no
 Drive setup and `release.yml` passes nothing to Cloud Run. There is no key: the Cloud Run runtime
 account `mm-runtime` reads Drive with its own identity, and the app only reads names and other
-metadata, never the content of a file.
+metadata, never the content of a file. What people see and do in the app is on [[Recipes]].
 
 1. **Enable the API** (once): `gcloud services enable drive.googleapis.com --project <project id>`.
 2. **Share the recipe folder** in Google Drive with `mm-runtime@<project id>.iam.gserviceaccount.com`
@@ -260,7 +260,7 @@ metadata, never the content of a file.
    feature off). `release.yml` then passes `MM_RECIPES_ENABLED=true` and `MM_RECIPES_ACCOUNT` (the
    address from step 2) to Cloud Run. With the variable `true` and the account missing the app
    **refuses to start** and the error names it (`ProductionConfigGuard`).
-5. **In the app:** the household owner opens the recipe folder page and pastes the folder's link.
+5. **In the app:** the household owner opens Household, finds the "Recipe folder" card and pastes the folder's link.
    Only a folder whose Drive owner is the person connecting is accepted, and each folder can belong
    to one household only. Members search and link files; the file list is kept in memory for 10
    minutes (a Refresh button reloads it).

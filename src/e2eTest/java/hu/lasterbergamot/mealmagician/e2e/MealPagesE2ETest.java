@@ -18,8 +18,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * The meal library's main flow (issue #88) in a phone-sized and a desktop-sized window: quick add
  * (the floating button and sheet on a phone, the inline bar on a desktop), the full form with its
- * 422 state, search and tag filter, the detail page with the recipe link, archive behind the
- * confirm dialog, the archived list and restore.
+ * 422 state, search and tag filter, the detail page, archive behind the confirm dialog, the
+ * archived list and restore.
  *
  * <p>Each run creates its own household, so the meals of other tests never show up. The labels in
  * the assertions are the Hungarian ones, the app's default language.
@@ -78,7 +78,7 @@ class MealPagesE2ETest {
       page.locator(formId + " button[type=submit]").click();
       page.locator("#meal-results h2:has-text('" + quickName + "')").waitFor();
 
-      // The full form: a name is needed (422), then the meal is saved with a tag and a link.
+      // The full form: a name is needed (422), then the meal is saved with tags.
       page.locator("a[href='/meals/new']").first().click();
       page.locator("#meal-form").waitFor();
       page.locator("#meal-form button[type=submit]").click();
@@ -86,7 +86,6 @@ class MealPagesE2ETest {
       String name = "Lencsefőzelék " + device;
       page.locator("#meal-name").fill(name);
       page.locator("#meal-notes").fill("Piros lencse, tejföllel");
-      page.locator("#meal-recipe").fill("https://example.com/lencse");
       page.locator("#meal-tags").fill("főzelék, vegán");
       page.locator("input[name=occasion][value=HOLIDAY]").check();
       page.locator("#meal-form button[type=submit]").click();
@@ -105,11 +104,9 @@ class MealPagesE2ETest {
       page.locator("#meal-results button[aria-pressed='true']:has-text('vegán')").click();
       page.locator("#meal-results h2:has-text('" + quickName + "')").waitFor();
 
-      // The detail page shows the recipe link with rel="noopener noreferrer".
+      // The detail page opens from the card.
       page.locator("#meal-results a:has-text('" + name + "')").click();
       page.waitForURL(url -> URI.create(url).getPath().matches("/meals/\\d+"));
-      Locator recipe = page.locator("a[href='https://example.com/lencse']");
-      assertThat(recipe.getAttribute("rel")).isEqualTo("noopener noreferrer");
 
       // Edit: change the name, save, and see it on the detail page.
       page.locator("a:has-text('Szerkesztés')").click();

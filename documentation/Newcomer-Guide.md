@@ -37,9 +37,9 @@ allowlisted emails get in; households are shared through email-bound invite link
 
 - **Household:** the shared workspace; members are OWNER or MEMBER. It always has an owner: the
   last one cannot leave, they hand the household over first.
-- **Meal:** a reusable library entry (name, tags, notes, recipe link).
+- **Meal:** a reusable library entry (name, tags, notes, ingredients, recipe files).
 - **Recipe file:** a file (a document, PDF, spreadsheet or photo) in the household's connected Google
-  Drive recipe folder. A meal links to it by its Drive id; the app never copies or reads the file.
+  Drive recipe folder (see [[Recipes]]). A meal links to it by its Drive id; the app never copies or reads the file.
   The Recipes page (`/recipes`, reached from the Meals | Recipes switch) lists the files, shows
   which meals use each one, and its "Not linked yet" filter shows the files no meal uses.
 - **Ingredient:** a name on a meal, such as "tojás", with no amount. Each household has its own list,

@@ -131,10 +131,10 @@ behaviour is in [[Current State: Backend]].
 - **Archive** is behind the confirm dialog (`ui/_confirm`, a centred alert), because it takes the
   meal out of the list. The meal keeps its history and its planned slots, and its page then shows an
   info alert with a Restore button.
-- **Recipe links** are shown on the meal's page only. They open in a new tab with
-  `rel="noopener noreferrer"`, so the other site cannot reach back into this tab. The list card
-  shows no recipe link, because a link inside the card's stretched link is not allowed; it shows a
-  neutral "Recipe" badge with the book icon instead (#200).
+- **Recipe files open in a new tab** with `rel="noopener noreferrer"`, so the other site cannot reach
+  back into this tab. The list card has no such link, because a link inside the card's stretched link is
+  not allowed; it shows a neutral "Recipe" badge with the book icon instead (#200). The old web-link
+  field is gone (#205); a post that still sends `recipeUrl` is saved without it.
 - **Recipe icon (#200):** a planned meal (week, `plan/_meal_item.jte`) and an occasion menu line
   (`occasion/_menu.jte`) show a 44 px book icon beside the meal's own link (`meal/_recipe_link.jte`),
   never inside it. One file opens `RecipeFile.href()` in a new tab (`rel="noopener noreferrer"`);

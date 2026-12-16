@@ -159,7 +159,6 @@ class MealRecipesTest {
                 null,
                 null,
                 null,
-                null,
                 List.of(file("bbbbbb"), file("aaaaaa"), file("bbbbbb"))));
 
     assertThat(ids(created)).containsExactly("file-id-bbbbbb", "file-id-aaaaaa");
@@ -173,8 +172,7 @@ class MealRecipesTest {
         IntStream.range(0, 11).mapToObj(i -> file("f" + "abcdefghijk".charAt(i))).toList();
 
     assertThatThrownBy(() ->
-            meals.create(
-                anna, annasHome, new MealDetails("Soup", null, null, null, null, null, eleven)))
+            meals.create(anna, annasHome, new MealDetails("Soup", null, null, null, null, eleven)))
         .isInstanceOf(InvalidMealException.class)
         .extracting(e -> ((InvalidMealException) e).problem())
         .isEqualTo(MealProblem.RECIPE_LIMIT);
@@ -186,13 +184,10 @@ class MealRecipesTest {
     meals.addRecipe(anna, annasHome, stew, file("aaaaaa"));
     meals.addRecipe(anna, annasHome, stew, file("bbbbbb"));
 
-    MealView kept = meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null));
+    MealView kept = meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null));
     MealView cleared =
         meals.edit(
-            anna,
-            annasHome,
-            stew,
-            new MealDetails("Stew", null, null, null, null, null, List.of()));
+            anna, annasHome, stew, new MealDetails("Stew", null, null, null, null, List.of()));
 
     assertThat(ids(kept)).containsExactly("file-id-aaaaaa", "file-id-bbbbbb");
     assertThat(cleared.recipes()).isEmpty();
@@ -203,8 +198,8 @@ class MealRecipesTest {
   void anEditWithTheNarrowerConstructorsAlsoLeavesTheFiles() {
     meals.addRecipe(anna, annasHome, stew, file("aaaaaa"));
 
-    meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null, null));
-    meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null, null, List.of()));
+    meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null));
+    meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null, List.of()));
 
     assertThat(ids(meals.find(anna, annasHome, stew))).containsExactly("file-id-aaaaaa");
   }
@@ -222,7 +217,7 @@ class MealRecipesTest {
             annasHome,
             stew,
             new MealDetails(
-                "Stew", null, null, null, null, null, List.of(file("cccccc"), file("bbbbbb"))));
+                "Stew", null, null, null, null, List.of(file("cccccc"), file("bbbbbb"))));
 
     assertThat(ids(edited)).containsExactly("file-id-cccccc", "file-id-bbbbbb");
     assertThat(ids(meals.find(anna, annasHome, stew)))
@@ -243,7 +238,7 @@ class MealRecipesTest {
             annasHome,
             stew,
             new MealDetails(
-                "Stew", null, null, null, null, null, List.of(file("bbbbbb"), file("aaaaaa"))));
+                "Stew", null, null, null, null, List.of(file("bbbbbb"), file("aaaaaa"))));
 
     assertThat(ids(edited)).containsExactly("file-id-bbbbbb", "file-id-aaaaaa");
     assertThat(edited.version()).isEqualTo(before + 1);
@@ -253,7 +248,7 @@ class MealRecipesTest {
   }
 
   @Test
-  void aNotesOrLinkChangeTogetherWithAFileChangeRaisesTheVersionByOneToo() {
+  void aNotesOrNameChangeTogetherWithAFileChangeRaisesTheVersionByOneToo() {
     long before = meals.find(anna, annasHome, stew).version();
 
     MealView notesToo =
@@ -261,18 +256,17 @@ class MealRecipesTest {
             anna,
             annasHome,
             stew,
-            new MealDetails("Stew", "salty", null, null, null, null, List.of(file("aaaaaa"))));
+            new MealDetails("Stew", "salty", null, null, null, List.of(file("aaaaaa"))));
     reload();
-    MealView linkToo =
+    MealView nameToo =
         meals.edit(
             anna,
             annasHome,
             stew,
-            new MealDetails(
-                "Stew", "salty", "https://x.test/r", null, null, null, List.of(file("bbbbbb"))));
+            new MealDetails("Thick stew", "salty", null, null, null, List.of(file("bbbbbb"))));
 
     assertThat(notesToo.version()).isEqualTo(before + 1);
-    assertThat(linkToo.version()).isEqualTo(before + 2);
+    assertThat(nameToo.version()).isEqualTo(before + 2);
   }
 
   @Test
@@ -284,7 +278,7 @@ class MealRecipesTest {
             anna,
             annasHome,
             stew,
-            new MealDetails("Stew", null, null, null, null, null, List.of(file("aaaaaa"))));
+            new MealDetails("Stew", null, null, null, null, List.of(file("aaaaaa"))));
 
     assertThat(edited.version()).isEqualTo(before + 1);
   }
@@ -298,7 +292,7 @@ class MealRecipesTest {
             anna,
             annasHome,
             stew,
-            new MealDetails("Stew 2", null, null, null, null, null, List.of(file("aaaaaa"))));
+            new MealDetails("Stew 2", null, null, null, null, List.of(file("aaaaaa"))));
 
     assertThat(edited.version()).isEqualTo(before + 1);
   }
@@ -313,7 +307,7 @@ class MealRecipesTest {
             anna,
             annasHome,
             stew,
-            new MealDetails("Stew", null, null, null, null, null, List.of(file("aaaaaa"))));
+            new MealDetails("Stew", null, null, null, null, List.of(file("aaaaaa"))));
 
     assertThat(edited.version()).isEqualTo(before);
   }
@@ -324,8 +318,8 @@ class MealRecipesTest {
     meals.addRecipe(anna, annasHome, stew, file("aaaaaa"));
     reload();
 
-    assertThatThrownBy(() ->
-            meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null), opened))
+    assertThatThrownBy(
+            () -> meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null), opened))
         .isInstanceOf(OptimisticLockingFailureException.class);
   }
 
@@ -337,8 +331,8 @@ class MealRecipesTest {
     meals.removeRecipe(anna, annasHome, stew, "file-id-aaaaaa");
     reload();
 
-    assertThatThrownBy(() ->
-            meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null, null), opened))
+    assertThatThrownBy(
+            () -> meals.edit(anna, annasHome, stew, new MealDetails("Stew", null, null), opened))
         .isInstanceOf(OptimisticLockingFailureException.class);
   }
 
@@ -480,10 +474,7 @@ class MealRecipesTest {
         .isInstanceOf(MealNotFoundException.class);
     assertThatThrownBy(() ->
             meals.edit(
-                bela,
-                belasHome,
-                stew,
-                new MealDetails("X", null, null, null, null, null, List.of())))
+                bela, belasHome, stew, new MealDetails("X", null, null, null, null, List.of())))
         .isInstanceOf(MealNotFoundException.class);
     assertThat(ids(meals.find(anna, annasHome, stew))).containsExactly("file-id-aaaaaa");
   }

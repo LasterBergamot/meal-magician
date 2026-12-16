@@ -10,7 +10,6 @@ import java.util.List;
  *
  * @param name the meal's name, required; at most 200 characters
  * @param notes free text about the meal, optional; at most 2000 characters
- * @param recipeUrl a link to the recipe, optional; must be an {@code http} or {@code https} address
  * @param tags the tag names to put on the meal; {@code null} means none. Names that differ only in
  *     letter case are the same tag, and the first spelling wins.
  * @param occasionTypes the occasion types the meal suits; {@code null} means none. Like the tags,
@@ -27,7 +26,6 @@ import java.util.List;
 public record MealDetails(
     String name,
     String notes,
-    String recipeUrl,
     List<String> tags,
     Collection<OccasionType> occasionTypes,
     List<String> ingredients,
@@ -39,11 +37,10 @@ public record MealDetails(
    *
    * @param name the meal's name
    * @param notes the notes, may be {@code null}
-   * @param recipeUrl the recipe link, may be {@code null}
    * @param tags the tag names, may be {@code null}
    */
-  public MealDetails(String name, String notes, String recipeUrl, List<String> tags) {
-    this(name, notes, recipeUrl, tags, null, List.of(), null);
+  public MealDetails(String name, String notes, List<String> tags) {
+    this(name, notes, tags, null, List.of(), null);
   }
 
   /**
@@ -52,17 +49,12 @@ public record MealDetails(
    *
    * @param name the meal's name
    * @param notes the notes, may be {@code null}
-   * @param recipeUrl the recipe link, may be {@code null}
    * @param tags the tag names, may be {@code null}
    * @param occasionTypes the occasion types, may be {@code null}
    */
   public MealDetails(
-      String name,
-      String notes,
-      String recipeUrl,
-      List<String> tags,
-      Collection<OccasionType> occasionTypes) {
-    this(name, notes, recipeUrl, tags, occasionTypes, List.of(), null);
+      String name, String notes, List<String> tags, Collection<OccasionType> occasionTypes) {
+    this(name, notes, tags, occasionTypes, List.of(), null);
   }
 
   /**
@@ -71,7 +63,6 @@ public record MealDetails(
    *
    * @param name the meal's name
    * @param notes the notes, may be {@code null}
-   * @param recipeUrl the recipe link, may be {@code null}
    * @param tags the tag names, may be {@code null}
    * @param occasionTypes the occasion types, may be {@code null}
    * @param ingredients the ingredient names, may be {@code null}
@@ -79,10 +70,9 @@ public record MealDetails(
   public MealDetails(
       String name,
       String notes,
-      String recipeUrl,
       List<String> tags,
       Collection<OccasionType> occasionTypes,
       List<String> ingredients) {
-    this(name, notes, recipeUrl, tags, occasionTypes, ingredients, null);
+    this(name, notes, tags, occasionTypes, ingredients, null);
   }
 }

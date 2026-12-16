@@ -131,8 +131,8 @@ public class MealService {
    *
    * @param userId the {@code app_user} id of the person adding it
    * @param householdId the household the meal joins
-   * @param details the name, notes, recipe link, tags, ingredients and recipe files; {@code
-   *     details} itself must not be {@code null}, but its fields may be
+   * @param details the name, notes, tags, ingredients and recipe files; {@code details} itself must
+   *     not be {@code null}, but its fields may be
    * @return the new meal as the library shows it
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
    *     not a member of the household
@@ -142,10 +142,7 @@ public class MealService {
   public MealView create(long userId, long householdId, MealDetails details) {
     households.require(householdId, userId);
     Normalized clean = normalize(details);
-    Meal meal =
-        meals.save(
-            new Meal(
-                householdId, clean.name(), clean.notes(), clean.recipeUrl(), Instant.now(clock)));
+    Meal meal = meals.save(new Meal(householdId, clean.name(), clean.notes(), Instant.now(clock)));
     List<String> tagNames = attachTags(householdId, meal, clean.tags());
     List<String> ingredientNames = attachIngredients(householdId, meal, clean.ingredients());
     List<OccasionType> types = attachOccasionTypes(householdId, meal, clean.occasionTypes());
@@ -167,7 +164,7 @@ public class MealService {
    * @throws InvalidMealException with {@code NAME_REQUIRED} or {@code NAME_TOO_LONG}
    */
   public MealView quickAdd(long userId, long householdId, String name) {
-    return create(userId, householdId, new MealDetails(name, null, null, List.of()));
+    return create(userId, householdId, new MealDetails(name, null, List.of()));
   }
 
   /**
@@ -189,8 +186,7 @@ public class MealService {
    * @param userId the {@code app_user} id of the person editing
    * @param householdId the household the meal belongs to
    * @param mealId the meal to edit
-   * @param details the new name, notes, recipe link, tags, occasion types, ingredients and recipe
-   *     files
+   * @param details the new name, notes, tags, occasion types, ingredients and recipe files
    * @return the meal after the change
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
    *     not a member of the household
@@ -212,7 +208,7 @@ public class MealService {
    * @param userId the {@code app_user} id of the person editing
    * @param householdId the household the meal belongs to
    * @param mealId the meal to edit
-   * @param details the new name, notes, recipe link, tags, occasion types and ingredients
+   * @param details the new name, notes, tags, occasion types and ingredients
    * @param expectedVersion the {@link MealView#version()} the form was built from
    * @return the meal after the change
    * @throws hu.lasterbergamot.mealmagician.household.HouseholdNotFoundException if the person is
@@ -241,9 +237,8 @@ public class MealService {
     Normalized clean = normalize(details);
     boolean fieldsChanged =
         !Objects.equals(meal.getName(), clean.name())
-            || !Objects.equals(meal.getNotes(), clean.notes())
-            || !Objects.equals(meal.getRecipeUrl(), clean.recipeUrl());
-    meal.change(clean.name(), clean.notes(), clean.recipeUrl());
+            || !Objects.equals(meal.getNotes(), clean.notes());
+    meal.change(clean.name(), clean.notes());
     List<String> tagNames = attachTags(householdId, meal, clean.tags());
     List<String> ingredientNames = attachIngredients(householdId, meal, clean.ingredients());
     List<OccasionType> types = attachOccasionTypes(householdId, meal, clean.occasionTypes());
@@ -597,7 +592,6 @@ public class MealService {
     return new Normalized(
         MealRules.name(details.name()),
         MealRules.notes(details.notes()),
-        MealRules.recipeUrl(details.recipeUrl()),
         MealRules.tags(details.tags()),
         MealRules.occasionTypes(details.occasionTypes()),
         MealRules.ingredients(details.ingredients()),
@@ -814,7 +808,6 @@ public class MealService {
         meal.getId(),
         meal.getName(),
         meal.getNotes(),
-        meal.getRecipeUrl(),
         tagNames,
         occasionTypes,
         meal.isArchived(),
@@ -827,7 +820,6 @@ public class MealService {
   private record Normalized(
       String name,
       String notes,
-      String recipeUrl,
       Map<String, String> tags,
       Set<OccasionType> occasionTypes,
       Map<String, String> ingredients,

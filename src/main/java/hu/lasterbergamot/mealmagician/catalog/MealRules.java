@@ -1,7 +1,6 @@
 package hu.lasterbergamot.mealmagician.catalog;
 
 import hu.lasterbergamot.mealmagician.shared.text.TextFold;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -13,7 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The input rules for meals, recipe links and tags, in one place so the service, its tests and
+ * The input rules for meals, tags and recipe files, in one place so the service, its tests and
  * every future page agree on them. Each method returns the cleaned value or throws {@link
  * InvalidMealException}; none of them touches the database.
  */
@@ -24,9 +23,6 @@ final class MealRules {
 
   /** The longest notes text. */
   static final int NOTES_MAX = 2000;
-
-  /** The longest recipe link. */
-  static final int RECIPE_URL_MAX = 2000;
 
   /** The longest tag name. */
   static final int TAG_MAX = 50;
@@ -79,26 +75,6 @@ final class MealRules {
     String cleaned = raw.strip();
     if (cleaned.length() > NOTES_MAX) {
       throw new InvalidMealException(MealProblem.NOTES_TOO_LONG);
-    }
-    return cleaned;
-  }
-
-  /**
-   * Cleans the recipe link. Only {@code http} and {@code https} are accepted: the link is shown as
-   * a clickable anchor, and a {@code javascript:} or {@code data:} link there would run code.
-   *
-   * @param raw the typed link, may be {@code null}
-   * @return the trimmed link, or {@code null} for none
-   * @throws InvalidMealException with {@code RECIPE_URL_INVALID} if it is not a web address or is
-   *     too long
-   */
-  static String recipeUrl(String raw) {
-    if (raw == null || raw.isBlank()) {
-      return null;
-    }
-    String cleaned = raw.strip();
-    if (cleaned.length() > RECIPE_URL_MAX || !isWebAddress(cleaned)) {
-      throw new InvalidMealException(MealProblem.RECIPE_URL_INVALID);
     }
     return cleaned;
   }
@@ -339,16 +315,5 @@ final class MealRules {
       return null;
     }
     return keyPattern(text.strip().toLowerCase(Locale.ROOT));
-  }
-
-  private static boolean isWebAddress(String text) {
-    try {
-      URI uri = URI.create(text);
-      String scheme = uri.getScheme();
-      boolean webScheme = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
-      return webScheme && uri.getHost() != null;
-    } catch (IllegalArgumentException malformed) {
-      return false;
-    }
   }
 }

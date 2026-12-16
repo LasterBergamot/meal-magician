@@ -41,7 +41,8 @@ paths:
   `(meal_id, household_id)` to `meal` (`ON DELETE CASCADE`), so the database refuses a link across
   households; `ix_meal_recipe_household_file` serves "which meals use this file". `recipe_folder` has
   one row per household (the connected Drive folder; `folder_id` is unique across households) and
-  gets its entity and its only writer in #199 (`recipes` module), so no entity maps it before then.
+  is mapped and written only by the `recipes` module. `meal.recipe_url` (V6, the old web link) is
+  **unused since #205** and no entity maps it; #206 drops it one release later (D13).
   File ids and names are household data: never log them. **A recipe change raises the meal's
   `version` although no `meal` column changed**: `MealService.addRecipe`, `removeRecipe` and an
   `edit` that changes the files call `EntityManager.lock(meal, PESSIMISTIC_FORCE_INCREMENT)`, which

@@ -21,7 +21,6 @@ import java.util.Set;
  *     {@code 0} for a new meal
  * @param name the typed name
  * @param notes the typed notes
- * @param recipeUrl the typed recipe link
  * @param tags the typed tags, separated by commas
  * @param occasionTypes the ticked occasion types
  * @param ingredients the ingredient names in the picker, one per chip, in the order they were added
@@ -36,7 +35,6 @@ public record MealForm(
     long version,
     String name,
     String notes,
-    String recipeUrl,
     String tags,
     Set<OccasionType> occasionTypes,
     List<String> ingredients,
@@ -60,7 +58,7 @@ public record MealForm(
    */
   public static MealForm named(String name) {
     return new MealForm(
-        null, 0, name, "", "", "", EnumSet.noneOf(OccasionType.class), List.of(), List.of());
+        null, 0, name, "", "", EnumSet.noneOf(OccasionType.class), List.of(), List.of());
   }
 
   /**
@@ -75,7 +73,6 @@ public record MealForm(
         null,
         0,
         file.suggestedMealName(),
-        "",
         "",
         "",
         EnumSet.noneOf(OccasionType.class),
@@ -97,7 +94,6 @@ public record MealForm(
         meal.version(),
         meal.name(),
         meal.notes() == null ? "" : meal.notes(),
-        meal.recipeUrl() == null ? "" : meal.recipeUrl(),
         String.join(", ", meal.tags()),
         types,
         List.copyOf(meal.ingredients()),
@@ -126,8 +122,7 @@ public record MealForm(
    * @return a copy with the files replaced
    */
   public MealForm withRecipes(List<RecipeFile> files) {
-    return new MealForm(
-        id, version, name, notes, recipeUrl, tags, occasionTypes, ingredients, files);
+    return new MealForm(id, version, name, notes, tags, occasionTypes, ingredients, files);
   }
 
   /**
@@ -192,6 +187,6 @@ public record MealForm(
   public MealDetails details() {
     List<String> tagNames =
         Arrays.stream(tags.split(",")).map(String::strip).filter(name -> !name.isEmpty()).toList();
-    return new MealDetails(name, notes, recipeUrl, tagNames, occasionTypes, ingredients, recipes);
+    return new MealDetails(name, notes, tagNames, occasionTypes, ingredients, recipes);
   }
 }

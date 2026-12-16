@@ -16,7 +16,6 @@ class MealDocumentTest {
         1L,
         name,
         notes,
-        "https://example.com/recipe",
         tags,
         List.of(OccasionType.BIRTHDAY, OccasionType.HOLIDAY),
         false,
@@ -37,7 +36,6 @@ class MealDocumentTest {
             1L,
             "Stew",
             "n",
-            "https://example.com/recipe",
             List.of("t"),
             List.of(OccasionType.BIRTHDAY, OccasionType.HOLIDAY),
             false,
@@ -72,26 +70,15 @@ class MealDocumentTest {
   }
 
   @Test
-  void leavesOutEmptyLinesAndTheRecipeLink() {
+  void leavesOutEmptyLines() {
     var bare =
-        new MealView(
-            2L,
-            "Toast",
-            null,
-            "https://x.example",
-            List.of(),
-            List.of(),
-            false,
-            0L,
-            List.of(),
-            List.of());
+        new MealView(2L, "Toast", null, List.of(), List.of(), false, 0L, List.of(), List.of());
 
     assertThat(MealDocument.of(bare)).isEqualTo("Name: Toast");
     assertThat(MealDocument.of(meal("Toast", "   ", List.of(), List.of())))
         .doesNotContain("Notes")
         .doesNotContain("Tags")
-        .doesNotContain("Ingredients")
-        .doesNotContain("example.com");
+        .doesNotContain("Ingredients");
   }
 
   @Test

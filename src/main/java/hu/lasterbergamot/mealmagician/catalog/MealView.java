@@ -10,7 +10,6 @@ import java.util.List;
  * @param id the meal's id, used in links
  * @param name the name
  * @param notes the notes, or {@code null} when there are none
- * @param recipeUrl the recipe link, or {@code null} when there is none
  * @param tags the tag names, ordered case-insensitively; empty when the meal has none
  * @param occasionTypes the occasion types the meal suits, in the order of the {@link OccasionType}
  *     constants; empty when it suits none in particular
@@ -26,7 +25,6 @@ public record MealView(
     long id,
     String name,
     String notes,
-    String recipeUrl,
     List<String> tags,
     List<OccasionType> occasionTypes,
     boolean archived,

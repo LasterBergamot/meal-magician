@@ -13,7 +13,7 @@ import java.util.List;
  * <p><strong>What is in the document.</strong> The name, tags, ingredients, occasion types and
  * notes: everything that says <em>what the meal is</em>. <strong>Ratings are deliberately left
  * out</strong>: they change whenever someone rates, and the document (and so its hash) must change
- * only when the meal itself does, or every rating would cost an embedding call. The recipe link,
+ * only when the meal itself does, or every rating would cost an embedding call. The recipe files,
  * the archive flag and the version are left out too, because they say nothing about the food.
  *
  * <p>The text is data that members typed. It is sent to the embedding model and never logged.

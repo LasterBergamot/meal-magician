@@ -63,51 +63,6 @@ class MealRulesTest {
   }
 
   @Test
-  void blankRecipeLinkIsStoredAsNoLink() {
-    assertThat(MealRules.recipeUrl(null)).isNull();
-    assertThat(MealRules.recipeUrl("  ")).isNull();
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "https://example.com/lentil",
-        "http://example.com/lentil",
-        "HTTPS://example.com/lentil"
-      })
-  void webLinksAreAccepted(String link) {
-    assertThat(MealRules.recipeUrl("  " + link + " ")).isEqualTo(link);
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "javascript:alert(1)",
-        "data:text/html,hello",
-        "ftp://example.com/file",
-        "example.com/lentil",
-        "not a link",
-        "https:///no-host",
-        "https://"
-      })
-  void linksThatAreNotWebAddressesAreRefused(String link) {
-    assertThatThrownBy(() -> MealRules.recipeUrl(link))
-        .isInstanceOf(InvalidMealException.class)
-        .extracting(e -> ((InvalidMealException) e).problem())
-        .isEqualTo(MealProblem.RECIPE_URL_INVALID);
-  }
-
-  @Test
-  void aLinkTooLongIsRefusedEvenIfItIsWeb() {
-    String link = "https://example.com/" + "x".repeat(MealRules.RECIPE_URL_MAX);
-
-    assertThatThrownBy(() -> MealRules.recipeUrl(link))
-        .isInstanceOf(InvalidMealException.class)
-        .extracting(e -> ((InvalidMealException) e).problem())
-        .isEqualTo(MealProblem.RECIPE_URL_INVALID);
-  }
-
-  @Test
   void aNullTagListMeansNoTags() {
     assertThat(MealRules.tags(null)).isEmpty();
   }

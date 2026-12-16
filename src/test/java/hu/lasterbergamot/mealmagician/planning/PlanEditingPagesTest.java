@@ -75,7 +75,7 @@ class PlanEditingPagesTest {
   }
 
   private MealView annasMeal(String name) {
-    return meals.create(anna, annasHome, new MealDetails(name, null, null, List.of()));
+    return meals.create(anna, annasHome, new MealDetails(name, null, List.of()));
   }
 
   private SlotView plan(LocalDate date, SlotType type, long mealId) {

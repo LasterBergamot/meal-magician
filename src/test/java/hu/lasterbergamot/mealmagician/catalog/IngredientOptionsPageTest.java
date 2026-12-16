@@ -91,9 +91,7 @@ class IngredientOptionsPageTest {
   @Test
   void theHouseholdsOwnIngredientsComeBeforeTheStarterList() throws Exception {
     meals.create(
-        anna,
-        annasHome,
-        new MealDetails("Stew", null, null, List.of(), null, List.of("Zöldségkocka")));
+        anna, annasHome, new MealDetails("Stew", null, List.of(), null, List.of("Zöldségkocka")));
 
     String html = options(anna, "").andReturn().getResponse().getContentAsString();
 
@@ -107,7 +105,7 @@ class IngredientOptionsPageTest {
   @Test
   void anotherHouseholdsIngredientsAreNeverListed() throws Exception {
     meals.create(
-        anna, annasHome, new MealDetails("Stew", null, null, List.of(), null, List.of("Titkossó")));
+        anna, annasHome, new MealDetails("Stew", null, List.of(), null, List.of("Titkossó")));
 
     options(bela, "titkos")
         .andExpect(status().isOk())
@@ -153,7 +151,7 @@ class IngredientOptionsPageTest {
         meals.create(
             anna,
             annasHome,
-            new MealDetails("Stew", null, null, List.of(), null, List.of("Salt, coarse", "Egg")));
+            new MealDetails("Stew", null, List.of(), null, List.of("Salt, coarse", "Egg")));
 
     String html =
         mvc.perform(get("/meals/" + stew.id() + "/edit").with(signedInAs(anna)))

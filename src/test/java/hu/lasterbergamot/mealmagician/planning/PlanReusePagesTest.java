@@ -81,7 +81,7 @@ class PlanReusePagesTest {
   }
 
   private MealView meal(String name) {
-    return meals.create(anna, annasHome, new MealDetails(name, null, null, List.of()));
+    return meals.create(anna, annasHome, new MealDetails(name, null, List.of()));
   }
 
   private SlotView plan(LocalDate date, long mealId) {
@@ -527,7 +527,7 @@ class PlanReusePagesTest {
   @Test
   void anotherHouseholdsTemplateIs404BeforeAnyParameterIsRead() throws Exception {
     long belasMeal =
-        meals.create(bela, belasHome, new MealDetails("Belas étel", null, null, List.of())).id();
+        meals.create(bela, belasHome, new MealDetails("Belas étel", null, List.of())).id();
     planning.add(bela, belasHome, MONDAY, SlotType.LUNCH, belasMeal, null);
     PlanTemplateView theirs = templates.save(bela, belasHome, TemplateScope.DAY, MONDAY, "Belas");
 
