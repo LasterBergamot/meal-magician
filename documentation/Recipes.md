@@ -61,8 +61,8 @@ Things that may surprise you:
 - The app asks Google only for names, types and folders. It **never downloads or stores a file's contents**.
 - **Every member of the household sees the names of all files** in the folder, also of files they cannot open.
 - What you type into a recipe search is sent to Google Drive, to search inside the files. It is not logged.
-- While the [[AI Assistant]] is on, the names of recipe files linked to your meals are sent to Google
-  Gemini. It does not get the files' contents or links.
+- While the [[AI Assistant]] is on, it can search the folder too. The names of the files it finds, also of
+  files that no meal uses, are sent to Google Gemini. It does not get the files' contents or links.
 - Another household never sees your files, although all folders are shared with the same app account.
 - The public share page and the printed week show no recipes.
 

@@ -11,7 +11,7 @@ paths:
 - Base package `hu.lasterbergamot.mealmagician` (PLAN.md D20). Modules: `identity`,
   `household`, `catalog`, `planning`, `feedback`, `sharing`, `assistant`, `recipes`; `shared` is the
   shared kernel. The module table (who owns what, which events) is PLAN.md §4.1.
-- **`assistant`** depends on `planning`, `feedback`, `catalog`, `household`, `identity` (the
+- **`assistant`** depends on `planning`, `feedback`, `catalog`, `recipes` (#229), `household`, `identity` (the
   controllers of #160 use `SignedInUser`; amends the plan's list) and `shared`, and nothing depends
   on it. It listens to no events. `assistant.internal.ModelGateway` is the only class that calls the
   model. The model's tools (`AssistantTools`) are read-only, bound to one user and household in the
@@ -20,8 +20,10 @@ paths:
   e-mail address into a prompt (`Pseudonyms`), and keep model calls outside database transactions.
   Recipe files (D34, #201) reach the model as names only (`AssistantTools.recipeNames`: at most 5, one
   line, 100 characters, quoted data); never a file id, a link or content, and `MealDocument` ignores them.
+  `RecipeTools.searchRecipes` (#229) adds names from the whole recipe folder, under the same rules; it is
+  offered only while `RecipeService.enabled()`, and a failed Drive is a `Status`, never an empty result.
 - **`recipes`** (Phase 8, D34, #199) depends on `catalog`, `household`, `identity` and `shared`, and
-  nothing depends on it (the arrow is `recipes -> catalog`). `RecipeService` is the public API; it
+  only `assistant` depends on it (the arrows are `assistant -> recipes -> catalog`). `RecipeService` is the public API; it
   implements `catalog.RecipeFileLookup` through `internal.CatalogRecipeLookup`, which exists only
   while `mm.recipes.enabled=true`. `internal.GoogleDriveGateway` is the only class that calls Google:
   read-only `GET`s of `/drive/v3/files` and `/drive/v3/files/{id}`, never `alt=media` or `/export`

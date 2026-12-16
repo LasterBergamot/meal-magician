@@ -32,7 +32,7 @@ the season.
 
 ## What data it sees
 
-The assistant can only **read**, through six fixed tools, and every tool is bound to the asking person's
+The assistant can only **read**, through a few fixed tools, and every tool is bound to the asking person's
 household when it is created. No tool takes a household or user id, so the model cannot ask for another
 household's data. A test checks this.
 
@@ -43,6 +43,9 @@ What leaves the app for Google Vertex AI (Gemini) in a request:
 - whether a meal has a recipe, and the **names** of its recipe files (at most 5 per meal, cut to
   100 characters, on one line). The names are quoted text, like meal names. The files' contents are
   never read or sent, and the recipe files are not part of the meal search text;
+- while a [[Recipes]] folder is connected: the **names of files in that folder**, also of files that no meal
+  uses yet, when they match what the assistant searches for (at most 15 per search) or when it asks for
+  recipes without a meal (at most 40). The request form and the chat page say so;
 - planned meals with dates and slot types, and occasion names and dates;
 - ratings (thumbs, stars) and **rating comments**;
 - what the member typed (the request, a follow-up, a chat message).
@@ -51,6 +54,12 @@ What never leaves: display names and e-mail addresses (members appear as "member
 links and ids of recipe files, the contents of recipe files, and anything about another
 household. The assistant may say which recipe files a meal has, but it cannot open them or tell what is
 in them.
+
+**The recipe folder.** The assistant can search the folder the way the Recipes page does: by file name, and
+by the text inside the files. Google Drive does that search, so the words the assistant looks for go there,
+and the answer is only a list of names. "Mit főzzek tejfölből?" therefore finds a recipe that mentions
+"tejföl", but the assistant does not know the rest of that recipe. If Drive does not answer, it says that it
+could not look.
 
 Things to know:
 

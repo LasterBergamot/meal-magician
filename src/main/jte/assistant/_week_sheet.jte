@@ -22,7 +22,7 @@
       @template.assistant._error(ctx = ctx, notice = page.notice())
     @endif
     @template.ui._field(id = "assistant-request", name = "request", label = ctx.t("assistant.request.label"), type = "text", value = page.request(),
-      hint = ctx.t("assistant.notice.provider"), error = page.requestError() == null ? null : ctx.t(page.requestError()), required = false, disabled = false,
+      hint = ctx.t(ctx.recipes() ? "assistant.notice.provider.recipes" : "assistant.notice.provider"), error = page.requestError() == null ? null : ctx.t(page.requestError()), required = false, disabled = false,
       attrs = Map.of("placeholder", ctx.t("assistant.request.placeholder")), multiline = true, rows = 3)
     <fieldset class="flex flex-col gap-2">
       <legend class="text-sm font-extrabold leading-5 text-ink">${ctx.t("assistant.hint.label")}</legend>

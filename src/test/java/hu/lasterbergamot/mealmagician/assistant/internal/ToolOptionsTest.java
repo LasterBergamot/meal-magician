@@ -16,6 +16,7 @@ import hu.lasterbergamot.mealmagician.planning.OccasionDetails;
 import hu.lasterbergamot.mealmagician.planning.OccasionService;
 import hu.lasterbergamot.mealmagician.planning.PlanningService;
 import hu.lasterbergamot.mealmagician.planning.SlotType;
+import hu.lasterbergamot.mealmagician.recipes.RecipeService;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -58,6 +59,7 @@ class ToolOptionsTest {
   @Autowired private MemberService members;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private Clock clock;
+  @Autowired private RecipeService recipes;
 
   private final FakeChatModel model = new FakeChatModel();
   private ModelGateway gateway;
@@ -108,6 +110,7 @@ class ToolOptionsTest {
         ratings,
         occasions,
         mock(EmbeddingIndex.class),
+        recipes,
         clock,
         chatModel);
   }
@@ -117,6 +120,23 @@ class ToolOptionsTest {
     var options = (GoogleGenAiChatOptions) prompt.getOptions();
     assertThat(options.getModel()).isEqualTo(MODEL);
     assertThat(options.getToolCallbacks()).isNotEmpty();
+  }
+
+  @Test
+  void theRecipeSearchIsOfferedOnlyWhileTheRecipesFeatureIsOn() {
+    assertThat(recipes.enabled()).isFalse();
+    assertThat(toolNames(generator(MODEL))).hasSize(6).doesNotContain("searchRecipes");
+
+    recipes = mock(RecipeService.class);
+    when(recipes.enabled()).thenReturn(true);
+
+    assertThat(toolNames(generator(MODEL))).hasSize(7).contains("searchRecipes", "searchMeals");
+  }
+
+  private List<String> toolNames(DraftGenerator tools) {
+    return tools.toolOptions(anna, home).getToolCallbacks().stream()
+        .map(callback -> callback.getToolDefinition().name())
+        .toList();
   }
 
   @Test

@@ -331,7 +331,14 @@ public class AssistantTools {
         .toList();
   }
 
-  private static String oneLine(String name) {
+  /**
+   * One file name as one line of at most {@value #MAX_RECIPE_NAME_LENGTH} characters, whatever it
+   * holds; also used by {@link RecipeTools}.
+   *
+   * @param name the name as Drive has it, may be {@code null}
+   * @return the cleaned name; empty when nothing is left
+   */
+  static String oneLine(String name) {
     String line =
         NAME_SEPARATORS.matcher(Objects.requireNonNullElse(name, "")).replaceAll(" ").strip();
     if (line.length() > MAX_RECIPE_NAME_LENGTH) {

@@ -26,6 +26,6 @@
       <p class="text-sm font-bold text-danger">${ctx.t(errorKey)}</p>
     @endif
     <p x-ref="count" data-format="${ctx.t("assistant.chat.count", "#")}" x-show="showCount" x-text="label" class="text-right text-xs text-ink-muted"></p>
-    <p class="text-xs text-ink-muted">${ctx.t("assistant.chat.footnote")}</p>
+    <p class="text-xs text-ink-muted">${ctx.t(ctx.recipes() ? "assistant.chat.footnote.recipes" : "assistant.chat.footnote")}</p>
   </form>
 </div>

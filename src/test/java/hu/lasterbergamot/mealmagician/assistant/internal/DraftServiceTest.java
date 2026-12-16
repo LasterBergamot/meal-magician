@@ -33,6 +33,7 @@ import hu.lasterbergamot.mealmagician.planning.PlanningService;
 import hu.lasterbergamot.mealmagician.planning.SlotPlanned;
 import hu.lasterbergamot.mealmagician.planning.SlotType;
 import hu.lasterbergamot.mealmagician.planning.SlotView;
+import hu.lasterbergamot.mealmagician.recipes.RecipeService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -82,6 +83,7 @@ class DraftServiceTest {
   @Autowired private MemberService members;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private Clock clock;
+  @Autowired private RecipeService recipes;
   @Autowired private ApplicationEvents events;
 
   private final FakeChatModel model = new FakeChatModel();
@@ -128,6 +130,7 @@ class DraftServiceTest {
             ratings,
             occasions,
             mock(EmbeddingIndex.class),
+            recipes,
             clock,
             "test-model");
     service = new DraftService(store, drafts, items, generator, meals, planning, households);
