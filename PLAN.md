@@ -493,7 +493,8 @@ switches it on, so each merge can release safely.
 - [x] Remove the web-link field, docs close-out (#205, PR #230)
 - [x] The assistant searches the recipe folder and uses its recipes in weekly plans (#229, owner's wish of 2026-12-16, PR #232 and PR #233)
 - [x] The assistant reads a recipe and fills in the meal's ingredients and tags (#231, owner's wish of 2026-12-16) *(the meal form: PR #234; the chat: PR #235)*
-- [ ] Drop `meal.recipe_url` (V17, or the next free number) and the owner's phone checks (#206)
+- [ ] Drop `meal.recipe_url` (V18) and the owner's phone checks (#206) *(the column: PR #236, merged only with the
+      owner's explicit OK; the phone checks are open)*
 
 ### Later ideas (`Mx – Parked`)
 A generated shopping list (needs amounts on ingredients, which D31 leaves out), meal photos, leftovers and "eat again soon" hints,
@@ -532,7 +533,7 @@ support. Other modules may only use the root package; the Modulith test enforces
 - `allowed_email(email PK, source ADMIN|INVITE, added_by, created_at)`
 - `household(id, name, created_at, version)`; `membership(household_id, user_id, role)`
 - `invite(id, household_id, email, code_hash, expires_at, revoked_at, used_at, created_by)`
-- `meal(id, household_id, name, notes, recipe_url, occasion_types, archived, version)`, `tag`, `meal_tag`
+- `meal(id, household_id, name, notes, occasion_types, archived, version)`, `tag`, `meal_tag`
 - `meal_slot(id, household_id, date, slot_type, position, meal_id, note, version)`. *(Amended 2026-11-01;
   was: `meal_id NULL, free_text NULL`. B3 (#80) shipped `meal_id NOT NULL` and no `free_text`: Phase 3
   adds a meal inline through the library, so free text is not needed yet.)*
@@ -550,7 +551,7 @@ support. Other modules may only use the root package; the Modulith test enforces
 - `assistant_usage(household_id, month, input_tokens, output_tokens, cost_micro_usd)` (V13)
 - `meal_embedding(meal_id, household_id, content_hash, model, dims, embedding vector(768), updated_at)` (V14, Postgres only)
 - `assistant_draft(id, household_id, created_by, week_start, status, request_text, conversation, summary, created_at, version)` and `assistant_draft_item(id, draft_id, household_id, day_date, slot_type, position, meal_id NULL, idea_*)` (V15)
-- `meal_recipe(meal_id, household_id, file_id, name, mime_type, position)` and `recipe_folder(household_id, folder_id, name, connected_by, connected_at)` (V16, D34, planned). `meal.recipe_url` is dropped in V17 (#206).
+- `meal_recipe(meal_id, household_id, file_id, name, mime_type, position)` and `recipe_folder(household_id, folder_id, name, connected_by, connected_at)` (V16, D34, planned). `meal.recipe_url` is dropped in V18 (#206).
 - Spring Session tables (`spring_session*`). *(Amended 2026-11-03, D32; was: Phase 7 adds `vector_store` (pgvector).)*
 
 ### 4.3 Request flow (for the Newcomer Guide)

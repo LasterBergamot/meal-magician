@@ -393,9 +393,9 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     transaction, so a refused meal leaves no stray tag or ingredient. `PostgresNameRaceTests` forces the
     overlap and fails without the fix.
   - **Recipe files from Google Drive (V16, #198, Phase 8):** a meal can carry up to 10 Drive files.
-    They replaced the single web link: #205 took `recipeUrl` out of the code, and the unused column
-    `meal.recipe_url` is dropped one release later (#206), because the previous version still runs
-    while a new one starts (D13). The tables are `meal_recipe` (primary key
+    They replaced the single web link: #205 took `recipeUrl` out of the code, and V18 (#206) dropped the
+    column `meal.recipe_url` a release later, because the previous version still runs while a new one
+    starts (D13). The tables are `meal_recipe` (primary key
     `(meal_id, file_id)`, a copy of the file `name` and `mime_type`, `position`, `household_id`, and a
     composite foreign key to `meal`, so the database refuses a link across households) and
     `recipe_folder` (one connected folder per household, used from #199). Public types in `catalog`:
