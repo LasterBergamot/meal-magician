@@ -24,7 +24,7 @@ public abstract class AbstractPostgresIntegrationTest {
   // Digest only: Testcontainers rejects the `tag@digest` form that compose.yml uses.
   private static final DockerImageName IMAGE =
       DockerImageName.parse(
-              "pgvector/pgvector@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d")
+              "pgvector/pgvector@sha256:7d0a41464797aeb9862dfdc0bbf1526b82cfd324cdd8036df19e3545f4a9ccb8")
           .asCompatibleSubstituteFor("postgres");
 
   /**

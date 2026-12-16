@@ -2,6 +2,7 @@
 # Development only: the credentials below are public on purpose and the port is bound to
 # localhost. The image is pinned by digest (container.md); to bump it, pull the new tag and copy
 # the digest from `docker image inspect pgvector/pgvector:pg17 --format '{{index .RepoDigests 0}}'`.
+# AbstractPostgresIntegrationTest pins the same digest; Dependabot does not know that file.
 services:
   postgres:
     image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
