@@ -560,7 +560,8 @@ Every signed-in page is drawn inside the shell (`layout/_shell.jte`; `base.jte` 
   the page, and a bottom tab bar (`layout/_tabbar.jte`, 64 px plus the safe-area inset). The
   avatar opens a small menu: the person's name, the language choice, the theme choice, the admin
   link for instance admins, and sign-out. The tab bar hides while a text field has focus, which on a phone means the
-  on-screen keyboard is up.
+  on-screen keyboard is up. While something is
+  pressed it stays hidden, so that it cannot come back over a button and take the tap (#203).
 - **Desktop (768 px and up):** a sidebar (`layout/_sidebar.jte`, 248 px): the brand, the household
   switcher as a full-width row, a "Planner" section with the destinations (the current one is a
   violet row), and at the bottom the admin link (admins), the language choice, the theme choice, the collapse

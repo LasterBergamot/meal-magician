@@ -46,12 +46,27 @@
       collapsed: storedCollapsed() ?? window.innerWidth < COLLAPSE_BELOW,
       keyboard: false,
       init() {
+        // Pressing a button takes the focus from the text field before the press is over. If the tab
+        // bar came back at that moment, it could cover the button and take the tap (#203), so while
+        // something is pressed the bar waits; after the press we look at the focus again.
+        let pressed = false;
+        const isTextField = (element) => element instanceof Element && element.matches(TEXT_FIELD);
         document.addEventListener('focusin', (event) => {
-          this.keyboard = event.target instanceof Element && event.target.matches(TEXT_FIELD);
+          this.keyboard = isTextField(event.target) || (pressed && this.keyboard);
         });
         document.addEventListener('focusout', () => {
-          this.keyboard = false;
+          this.keyboard = pressed && this.keyboard;
         });
+        document.addEventListener('mousedown', () => (pressed = true), true);
+        document.addEventListener(
+          'mouseup',
+          () => {
+            pressed = false;
+            // After the click event, which the browser sends right after this one.
+            setTimeout(() => (this.keyboard = isTextField(document.activeElement)));
+          },
+          true,
+        );
       },
       toggleCollapsed() {
         this.collapsed = !this.collapsed;

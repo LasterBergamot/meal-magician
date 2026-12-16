@@ -66,8 +66,10 @@ class IngredientPickerE2ETest {
   @CsvSource({"phone, 390, 844", "desktop, 1280, 800"})
   void aMemberPicksSearchesAndAddsIngredientsAndSavesThem(String device, int width, int height)
       throws IOException {
+    boolean phone = device.equals("phone");
     try (BrowserContext context =
-        browser.newContext(new Browser.NewContextOptions().setViewportSize(width, height))) {
+        browser.newContext(
+            new Browser.NewContextOptions().setViewportSize(width, height).setHasTouch(phone))) {
       Page page = context.newPage();
       signIn(page);
       createHousehold(page, "E2E hozzávalók " + device + " " + System.nanoTime());
@@ -131,12 +133,15 @@ class IngredientPickerE2ETest {
       assertThat(remove.boundingBox().width).isGreaterThanOrEqualTo(44);
       assertThat(remove.boundingBox().height).isGreaterThanOrEqualTo(44);
 
-      // Save: the detail page shows both ingredients. The form is taller since the recipe picker
-      // joined it (#203); Playwright's own scroll leaves the button half under the phone's fixed
-      // tab bar, so bring it to the middle first.
-      page.locator("#meal-form button[type=submit]")
-          .evaluate("button => button.scrollIntoView({ block: 'center' })");
-      page.locator("#meal-form button[type=submit]").click();
+      // Save while the ingredient field still has the focus. The phone's tab bar is hidden then and
+      // must not come back over the button before the tap has arrived (#203). The phone gets a real
+      // tap, because its events come in another order than those of a mouse click.
+      Locator save = page.locator("#meal-form button[type=submit]");
+      if (phone) {
+        save.tap();
+      } else {
+        save.click();
+      }
       page.waitForURL(url -> URI.create(url).getPath().equals("/meals"));
       page.locator("#meal-results a:has-text('" + name + "')").click();
       page.waitForURL(url -> URI.create(url).getPath().matches("/meals/\\d+"));
