@@ -493,8 +493,8 @@ switches it on, so each merge can release safely.
 - [x] Remove the web-link field, docs close-out (#205, PR #230)
 - [x] The assistant searches the recipe folder and uses its recipes in weekly plans (#229, owner's wish of 2026-12-16, PR #232 and PR #233)
 - [x] The assistant reads a recipe and fills in the meal's ingredients and tags (#231, owner's wish of 2026-12-16) *(the meal form: PR #234; the chat: PR #235)*
-- [ ] Drop `meal.recipe_url` (V18) and the owner's phone checks (#206) *(the column: PR #236, merged only with the
-      owner's explicit OK; the phone checks are open)*
+- [ ] Drop `meal.recipe_url` (V18) and the owner's phone checks (#206) *(the column: PR #236, with the
+      owner's OK of 2026-12-16; the phone checks are open)*
 
 ### Later ideas (`Mx – Parked`)
 A generated shopping list (needs amounts on ingredients, which D31 leaves out), meal photos, leftovers and "eat again soon" hints,
@@ -657,6 +657,8 @@ meal-magician/
   - A recipe that exists only as a web page has to be saved into the folder (for example as a PDF) to be linked.
   - Dropping the old web links (#206) is permanent and the backups (#62) are not running yet. The owner gets a
     list of the links first, a Neon branch is taken as a snapshot, and the merge needs the owner's explicit OK.
+    *(2026-12-16: the owner ran the query, it found no link, and gave the OK. No snapshot was taken, because
+    the column was empty.)*
   - Shared drives (Google Workspace) are not supported: their folders have no personal owner to check.
 - **`task` vs `go-task`:** on Arch the Task binary is `go-task`, and `task` is only a shell
   alias, so it isn't available in scripts or in Claude Code's non-interactive shell. Docs say
@@ -903,3 +905,4 @@ meal-magician/
 | 2026-12-16 | **The assistant uses the recipe folder** (#229, PR #232 and PR #233, Flyway V17 `idea_recipe_file_id`). It searches the folder, and drafts, slot suggestions and occasion menus may hold recipe files without a meal; the meal is made with the file linked when a member accepts or chooses. The model names a file by a short code, never by its id. The assistant is on in the live app, so this is live with its release; the pages that still called it off are corrected. The eval (`task ai:eval`) is still the owner's to run, best after this. | D32, D33, D34, #229 |
 | 2026-12-16 | **Fill in from the recipe** (#231 part A, PR #234, no migration). The meal form reads one linked Google Doc, PDF, Word file or photo and proposes ingredients and tags; only saving keeps them. One file per request, 10 MB at most, no tools in the call, nothing stored. The owner still tries it with real files. | D32, D34, #231 |
 | 2026-12-16 | **The chat opens a recipe** (#231 part B, PR #235, no migration). Asked what a certain recipe needs, the wizard finds the file, opens it (at most two per message) and answers from it. Drafts, slot ideas and menus still never open a file. | D32, D34, #231 |
+| 2026-12-16 | **The old web-link column is gone** (#206, PR #236, Flyway V18). The owner checked first that it was empty. The owner also tried a week plan with recipes from the folder and "Fill in from the recipe" on the live app, and both work. The paid eval (#162), the backups (#62) and the security hardening (6d) wait for now, at the owner's wish. | D13, D34, #206 |
