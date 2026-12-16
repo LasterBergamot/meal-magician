@@ -75,6 +75,14 @@ class AssistantChatPagesTest {
     return asAnna(post("/assistant/chat").cookie(session).param("message", message));
   }
 
+  private void switchTo(Cookie session, long householdId) throws Exception {
+    asAnna(post("/households/" + householdId + "/switch").cookie(session));
+  }
+
+  private String chatPage(Cookie session) throws Exception {
+    return body(mvc.perform(get("/assistant").cookie(session).with(signedInAs(anna))));
+  }
+
   private static String body(ResultActions result) throws Exception {
     return result.andReturn().getResponse().getContentAsString();
   }
@@ -145,6 +153,40 @@ class AssistantChatPagesTest {
     assertThat(reset).contains("id=\"chat-empty\"").doesNotContain("Scripted answer");
     assertThat(page).contains("Kérdezz az ételekről").doesNotContain("Scripted answer");
     assertThat(model.prompts().getLast()).doesNotContain("Mit főzzünk?");
+  }
+
+  @Test
+  void aPersonInTwoHouseholdsHasASeparateConversationInEach() throws Exception {
+    long secondHome = households.create(anna, "Chat Annas second").id();
+    try {
+      Cookie session = newConversation();
+      switchTo(session, annasHome);
+      ask(session, "első otthon kérdése").andExpect(status().isOk());
+
+      switchTo(session, secondHome);
+      String otherPage = chatPage(session);
+      ask(session, "második otthon kérdése").andExpect(status().isOk());
+      String otherPrompt = model.prompts().getLast();
+      asAnna(post("/assistant/chat/reset").cookie(session)).andExpect(status().isOk());
+      String otherAfterReset = chatPage(session);
+
+      switchTo(session, annasHome);
+      String firstPage = chatPage(session);
+      ask(session, "folytatás").andExpect(status().isOk());
+
+      assertThat(otherPage).contains("Kérdezz az ételekről").doesNotContain("első otthon kérdése");
+      assertThat(otherPrompt)
+          .contains("második otthon kérdése")
+          .doesNotContain("első otthon kérdése");
+      assertThat(otherAfterReset).doesNotContain("második otthon kérdése");
+      assertThat(firstPage).contains("első otthon kérdése").doesNotContain("második otthon");
+      assertThat(model.prompts().getLast())
+          .contains("első otthon kérdése")
+          .doesNotContain("második otthon kérdése");
+    } finally {
+      jdbc.update("delete from assistant_usage where household_id = ?", secondHome);
+      jdbc.update("delete from household where id = ?", secondHome);
+    }
   }
 
   @Test

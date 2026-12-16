@@ -370,7 +370,7 @@ assistant's migrations (V13 to V15) deploy without a pre-release backup.)*
       documented), the `share.limit` message that hard-codes "10", the tag race in B2 (two people creating
       the same new tag at once), and the per-IP limiter that is still to come. **Owner:** approve filing
       issues outside this plan (`CLAUDE.md`). *(Approved 2026-12-16.)* What it found, the first group first:
-  - [ ] #240 one chat history per household
+  - [x] #240 one chat history per household
   - [ ] #241 every meal edit raises the version, and adding a recipe twice is harmless
   - [ ] #238 a follow-up must not overwrite another member's changes to the draft
   - [ ] #239 the spend cap holds for failed, repeated and parallel calls (after #238)
@@ -922,3 +922,4 @@ meal-magician/
 | 2026-12-16 | **The old web-link column is gone** (#206, PR #236, Flyway V18). The owner checked first that it was empty. The owner also tried a week plan with recipes from the folder and "Fill in from the recipe" on the live app, and both work. The paid eval (#162), the backups (#62) and the security hardening (6d) wait for now, at the owner's wish. | D13, D34, #206 |
 | 2026-12-16 | **Repo audit: the docs match the app again** (6c). The audit of v1.0.33 found no P0 and no household data leak in the code it read. This step corrects the docs: backups are described as planned instead of running, v1.0.0 as released, and D31 to D33 say what is live. The findings become issues next. The owner keeps the backups postponed. | D31, D32, D33, #62, #154 |
 | 2026-12-16 | **New versions of the shared Claude Code skills arrive by themselves** (#254). The skills move from `ai-common` `workflow` 0.1.1 to 0.7.1, with an umbrella audit, `close-out` and two more agents. Dependabot proposes new versions, and `Lint & test` fails while the installed files don't match. A merge that changes only the skills doesn't release the app. | #254 |
+| 2026-12-16 | **Each household has its own chat with the wizard** (#240). Someone in two households carried the conversation from one into the other, and it went to the model again with the next question. The session now keeps one history per household, and "New chat" clears only the current one. | #240 |

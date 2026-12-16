@@ -210,8 +210,10 @@ menu pages, and the eval harness. It is off by default; see [[AI Assistant]].
     one message with `ChatService`: the topic policy of `mm.ai.chat-scope` (`food-and-plan`, the text
     in `resources/assistant/chat-policy-food.txt`; an unknown scope fails the start), the stored turns
     and the read-only tools of the drafts. A message over 1 000 characters is refused before any model
-    call (`InvalidRequestException`). The history is `ChatTurn` records (serialisable) under the session
-    attribute `mm.assistant.chat` (`ChatSession`, at most 20 turns, the oldest dropped); the controller
+    call (`InvalidRequestException`). The history is `ChatTurn` records (serialisable) in the session
+    (`ChatSession`, at most 20 turns, the oldest dropped). Each household has its own attribute
+    `mm.assistant.chat.<household id>` (#240), because the history is sent to the model again with every
+    question: a person in two households must not carry one's data into the other. The controller
     stores both turns only after a successful answer. Nothing goes to a table.
   - **Occasion menus (#161).** `AssistantService.suggestMenu(userId, householdId, locale, occasionId)`
     (`MenuSuggester`) reads the occasion and the menus of up to five earlier occasions of its type

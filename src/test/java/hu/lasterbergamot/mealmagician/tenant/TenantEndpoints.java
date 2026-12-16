@@ -205,10 +205,11 @@ public final class TenantEndpoints {
           TenantEndpoint.forMembers(POST, "/assistant/slot", w -> NONE),
           // choosing a suggested recipe (#229) makes its meal; the file must be in the own folder
           TenantEndpoint.forMembers(POST, "/assistant/slot/recipe", w -> NONE),
-          // the chat (#161): every member may ask; the messages live in the session, not a table.
-          // "New conversation" takes no household, so it is not registered.
+          // the chat (#161): every member may ask; the messages live in the session, not a table,
+          // one conversation per household (#240)
           TenantEndpoint.forMembers(GET, "/assistant", w -> NONE),
           TenantEndpoint.forMembers(POST, "/assistant/chat", w -> NONE),
+          TenantEndpoint.forMembers(POST, "/assistant/chat/reset", w -> NONE),
           // the occasion's menu suggestions (#161): the occasion must be the home household's
           TenantEndpoint.forMembers(
               GET,
